@@ -42,16 +42,7 @@ signal colidiu(colisor: Node, velocidade_kmh: float)
 # ------------------------------------------------------------------ Identificação
 @export var nome: String = ""
 @export var cor: Color = Color.WHITE
-var controlador: Node   ## controlador externo (ex.: Python); vazio com o teclado
-
-@export_group("Teclado")
-## Se ativo, o próprio carro lê o teclado (sem controlador externo). As ações são
-## configuráveis para dois jogadores terem teclas diferentes (Input Map).
-@export var teclado: bool = false
-@export var acao_acelerar: StringName = &"ui_up"
-@export var acao_travar: StringName = &"ui_down"
-@export var acao_esquerda: StringName = &"ui_left"
-@export var acao_direita: StringName = &"ui_right"
+var controlador: Node   ## script que conduz o carro (filho deste nó, criado em instanciate)
 
 
 # ------------------------------------------------------------------ Constantes e estado
@@ -65,7 +56,7 @@ const FATOR_MARCHA_ATRAS := 0.5        ## fração da potência do motor usada e
 var estatisticas: EstatisticasCorrida   ## batidas, tempo e voltas (filho deste nó)
 
 
-# Comandos, ambos em [-1, 1]. Vêm do teclado (se `teclado`) ou de um controlador externo; senão ficam a 0.
+# Comandos, ambos em [-1, 1]. Quem os escreve é o controlador (aplicar_comandos ou CarroAPI); sem controlador ficam a 0.
 var input_acel: float = 0.0   ## +1 acelera, -1 trava/marcha-atrás
 var input_dir: float = 0.0    ## +1 direita, -1 esquerda
 
@@ -192,10 +183,6 @@ var rl_motivo: int:                    ## ver TreinoRL.Motivo: 0 nenhum, 1 batid
 
 
 func _physics_process(delta: float) -> void:
-	if teclado:
-		input_acel = Input.get_axis(acao_travar, acao_acelerar)
-		input_dir = Input.get_axis(acao_esquerda, acao_direita)
-
 	velocity += _calcular_aceleracao(delta) * delta
 	_calcular_direcao(delta)
 	velocity = velocity.limit_length(velocidade_max)
@@ -210,11 +197,11 @@ func _physics_process(delta: float) -> void:
 
 ## Cria um carro completo (física, cor, controlador, estatísticas) e põe-no na
 ## cena atual, já no grupo "carros". Uso:
-##   Carro.instanciate(Color.YELLOW, null, "Amarelo")   # teclado
+##   Carro.instanciate(Color.YELLOW, load("res://scripts/carro/controlador_teclado.gd"), "Amarelo")
 ##   Carro.instanciate(Color.RED, load("res://main.py"), "Python")
 ## `script_controlador` é o script que conduz o carro (um .gd ou um .py, filho do
-## carro, que escreve input_acel/input_dir ou usa o CarroAPI). Sem script
-## (null), o carro é conduzido pelo teclado. Sem nome, chama-se "Carro N".
+## carro, que escreve input_acel/input_dir ou usa o CarroAPI). Sem script (null)
+## o carro fica sem condutor. Sem nome, chama-se "Carro N".
 static func instanciate(cor: Color = Color.WHITE, script_controlador: Script = null, nome: String = "") -> Carro:
 	var arvore := Engine.get_main_loop() as SceneTree
 	var posicao := arvore.get_nodes_in_group(GRUPO).size()   # 0 = o primeiro carro
@@ -230,7 +217,7 @@ static func instanciate(cor: Color = Color.WHITE, script_controlador: Script = n
 	carro.collision_mask = CAMADA_PAREDES
 
 	if script_controlador == null:
-		carro.teclado = true
+		push_warning("Carro '%s' criado sem script de controlo: não vai andar." % carro.nome)
 	else:
 		carro.controlador = Node.new()
 		carro.controlador.name = "Controlador"

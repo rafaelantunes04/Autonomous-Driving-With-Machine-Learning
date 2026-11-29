@@ -1,4 +1,4 @@
-extends ControladorCarro
+extends Node
 class_name ControladorTeclado
 
 ## Conduz o carro com o teclado. As ações são configuráveis, para dois
@@ -10,7 +10,8 @@ class_name ControladorTeclado
 @export var acao_direita: StringName = &"ui_right"
 
 
-func decidir(_delta: float) -> Vector2:
-	return Vector2(
+func _physics_process(_delta: float) -> void:
+	var carro := get_parent() as Carro
+	carro.aplicar_comandos(
 		Input.get_axis(acao_travar, acao_acelerar),
 		Input.get_axis(acao_esquerda, acao_direita))

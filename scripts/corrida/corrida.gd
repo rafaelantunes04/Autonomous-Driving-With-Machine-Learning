@@ -88,35 +88,17 @@ func _ready() -> void:
 		_iniciar_treino()
 		return
 
-	# Carro manual.
-	Carro.instanciate(
-		Color.YELLOW,
-		null,
-		"Manual"
-	)
+	# Carro Manual
+	Carro.instanciate(Color.YELLOW, load("res://scripts/carro/controlador_teclado.gd"), "Manual")
 
-	# PPO sem memória.
-	Carro.instanciate(
-		Color(0.20, 0.83, 0.49),
-		load("res://ml/controladores/corrida_ppo.py"),
-		"PPO"
-	)
-
-	# SAC: apenas um carro.
-	if demonstrar_sac:
-		Carro.instanciate(
-			Color.CYAN,
-			load("res://ml/controladores/corrida_sac.py"),
-			"SAC"
-		)
-
-	# PPO com memória LSTM.
-	if demonstrar_ppo_lstm:
-		Carro.instanciate(
-			Color.MAGENTA,
-			load("res://ml/controladores/corrida_ppo_lstm.py"),
-			"PPO-LSTM"
-		)
+	# Carro PPO+MLP
+	Carro.instanciate(Color(0.20, 0.83, 0.49), load("res://ml/controladores/corrida_ppo.py"),"PPO")
+	
+	# Carro SAC+MLP
+	Carro.instanciate(Color.CYAN, load("res://ml/controladores/corrida_sac.py"), "SAC")
+	
+	# Carro PPO+LSTM
+	Carro.instanciate(Color.MAGENTA, load("res://ml/controladores/corrida_ppo_lstm.py"), "PPO-LSTM")
 
 	_arrancar()
 
