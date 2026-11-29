@@ -4,8 +4,8 @@ sys.path.insert(0, str(ROOT))
 import numpy as np
 import gymnasium as gym
 from stable_baselines3 import SAC
-from ml.modelos.sac_modelo import exportar, prever
-from ml.modelos.modelos_io import guardar, carregar_json
+from ml.modelos.modelos_io import guardar
+from ml.avaliacao.avaliacao import Politica
 from ml.treino.treinador import _preparar_ficheiro, treinar
 from unittest.mock import patch
 import torch
@@ -23,20 +23,19 @@ class Simulado(gym.Env):
         return np.array([action[0],action[1],1,1,1,1,1],dtype=np.float32), float(-np.square(action).sum()), False, self.steps>=8, {}
 
 class Tests(unittest.TestCase):
-    def test_train_export_resume(self):
+    def test_train_zip_resume(self):
         model=SAC('MlpPolicy',Simulado(),policy_kwargs={'net_arch':[64,64]},learning_starts=4,buffer_size=100,batch_size=4,seed=9,device='cpu')
         model.learn(16)
         self.assertGreater(model._n_updates,0)
-        data=exportar(model)
         rng=np.random.default_rng(2)
-        for _ in range(100):
-            obs=rng.uniform(model.observation_space.low,model.observation_space.high).astype(np.float32)
-            np.testing.assert_allclose(prever(data,obs),model.predict(obs,deterministic=True)[0],atol=1e-6)
         with tempfile.TemporaryDirectory() as folder:
             name=str(pathlib.Path(folder)/'sac')
             guardar(model, 'sac_mlp', name)
-            data_disk=carregar_json(name)
-            np.testing.assert_allclose(prever(data_disk,obs),model.predict(obs,deterministic=True)[0],atol=1e-6)
+            self.assertFalse(pathlib.Path(name+'.json').exists())
+            politica=Politica('sac_mlp', name+'.zip')
+            for _ in range(50):
+                obs=rng.uniform(model.observation_space.low,model.observation_space.high).astype(np.float32)
+                np.testing.assert_allclose(politica.prever(obs),model.predict(obs,deterministic=True)[0],atol=1e-6)
             restored=_preparar_ficheiro(model, 'sac_mlp', name, True)
             self.assertEqual(restored.replay_buffer.size(),model.replay_buffer.size())
             restored.learn(4,reset_num_timesteps=False)
@@ -50,14 +49,12 @@ class Tests(unittest.TestCase):
             treinar(Simulado(),config,folder)
             name=str(pathlib.Path(folder)/'ml/pesos/sac_mlp')
             # The production factory normally creates these directories.
-            self.assertTrue(pathlib.Path(name+'.json').is_file())
+            self.assertTrue(pathlib.Path(name+'.zip').is_file())
+            self.assertFalse(pathlib.Path(name+'.json').exists())
             config.update(passos=4,continuar=True)
             treinar(Simulado(),config,folder)
             restored=SAC.load(name,device='cpu')
             self.assertEqual(restored.num_timesteps,20)
             self.assertGreater(restored._n_updates,0)
-
-    def test_invalid_observation(self):
-        with self.assertRaises(ValueError): prever({'observacoes':7},[0]*6)
 
 if __name__=='__main__': unittest.main()

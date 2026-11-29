@@ -7,7 +7,7 @@ import traceback
 
 import torch
 
-from ml.modelos.modelos_io import carregar_estado, carregar_json, guardar, publicar
+from ml.modelos.modelos_io import guardar, publicar
 from ml.treino.experiencias import nova_execucao, proveniencia, escrever_json, sha256
 from pathlib import Path
 import time
@@ -190,7 +190,7 @@ def _preparar_ficheiro(modelo, nome_modelo, destino, continuar):
 			)
 			return novo
 
-		_fazer_backup(destino, (".zip", ".replay.pkl", ".json"))
+		_fazer_backup(destino, (".zip", ".replay.pkl"))
 		return modelo
 
 	if nome_modelo == "ppo_lstm":
@@ -224,13 +224,12 @@ def _preparar_ficheiro(modelo, nome_modelo, destino, continuar):
 
 	if nome_modelo == "ppo_mlp":
 		if continuar:
-			if os.path.isfile(destino + ".zip"):
-				from stable_baselines3 import PPO
-				return PPO.load(destino + ".zip", env=modelo.get_env(), device=modelo.device)
-			carregar_estado(modelo, carregar_json(destino))
-			print("[PPO] Retoma legada: apenas pesos JSON, sem otimizador/contador.", flush=True)
+			if not os.path.isfile(destino + ".zip"):
+				raise FileNotFoundError("Falta ficheiro para retomar PPO: " + destino + ".zip")
+			from stable_baselines3 import PPO
+			return PPO.load(destino + ".zip", env=modelo.get_env(), device=modelo.device)
 		else:
-			_fazer_backup(destino, (".zip", ".json"))
+			_fazer_backup(destino, (".zip",))
 		return modelo
 
 	raise ValueError("Modelo não suportado: " + nome_modelo)
@@ -325,7 +324,7 @@ def treinar(env, config, pasta):
 	meta.update({"configuracao": config, "estado": "a_preparar", "pasta": str(execucao)})
 	origem = {}
 	if config["continuar"]:
-		for ext in (".zip", ".json", ".replay.pkl"):
+		for ext in (".zip", ".replay.pkl"):
 			if Path(atual + ext).is_file():
 				origem[ext] = sha256(atual + ext)
 	meta["origem_sha256"] = origem

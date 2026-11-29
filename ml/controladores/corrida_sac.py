@@ -1,4 +1,4 @@
-"""Condução SAC determinística, com os pesos JSON e sem PyTorch."""
+"""Condução SAC determinística, com o modelo ZIP carregado pelo stable-baselines3."""
 import os
 import sys
 from pathlib import Path
@@ -12,8 +12,8 @@ from py4godot.classes import gdclass
 from py4godot.classes.Node import Node
 from ml.ambiente.carro_api import CarroAPI
 from ml.constantes import FRAMES_POR_ACAO, OBSERVACOES, pasta_ml
-from ml.modelos.sac_modelo import prever
-import json
+from ml.modelos.modelos_io import carregar_modelo, validar_espacos
+import numpy as np
 
 @gdclass
 class corrida_sac(Node):
@@ -23,18 +23,17 @@ class corrida_sac(Node):
         self.frames = 0
         self.episodio = -1
         self.acao = [0.0, 0.0]
-        caminho = os.environ.get("SAC_FICHEIRO_PESOS", os.path.join(pasta_ml(), "pesos", "sac_mlp.json"))
+        caminho = os.environ.get("SAC_FICHEIRO_PESOS", os.path.join(pasta_ml(), "pesos", "sac_mlp.zip"))
         if not os.path.isfile(caminho):
-            print("[SAC] Falta sac_mlp.json. Executa primeiro cenas/treino_sac.tscn.", flush=True)
+            print("[SAC] Falta sac_mlp.zip. Executa primeiro cenas/treino_sac.tscn.", flush=True)
             self.carro.parar()
             return
-        with open(caminho, encoding="utf-8") as f:
-            rede = json.load(f)
-        if rede.get("algoritmo") != "SAC" or rede.get("observacoes") != OBSERVACOES:
-            raise ValueError("Modelo SAC incompatível com as observações do carro")
-        if rede["low"] != [-1.0, -1.0] or rede["high"] != [1.0, 1.0]:
-            raise ValueError("Modelo SAC incompatível com as ações do carro")
-        self.rede = rede
+        modelo = carregar_modelo("sac_mlp", caminho)
+        try:
+            validar_espacos(modelo, OBSERVACOES)
+        except ValueError:
+            raise ValueError("Modelo SAC incompatível com as observações ou ações do carro")
+        self.rede = modelo
         print("[SAC] Modelo carregado: " + caminho, flush=True)
 
     def _physics_process(self, delta: float) -> None:
@@ -45,6 +44,7 @@ class corrida_sac(Node):
             self.episodio = episodio
             self.frames = 0
         if self.frames % FRAMES_POR_ACAO == 0:
-            self.acao = prever(self.rede, self.carro.observacao)
+            acao, _ = self.rede.predict(np.asarray(self.carro.observacao, dtype=np.float32), deterministic=True)
+            self.acao = np.asarray(acao).reshape(2).tolist()
         self.frames += 1
         self.carro.comando(*self.acao)

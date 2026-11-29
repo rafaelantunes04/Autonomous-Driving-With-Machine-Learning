@@ -14,8 +14,7 @@ import numpy as np
 import torch
 from stable_baselines3 import PPO
 from sb3_contrib import RecurrentPPO
-from ml.modelos.modelos_io import guardar, carregar_json
-from ml.modelos.ppo_modelo import prever
+from ml.modelos.modelos_io import guardar
 from ml.treino.treinador import treinar
 from ml.avaliacao.avaliacao import Politica, avaliar, carregar_seeds
 from ml.ambiente.ambiente_interno import AmbienteInterno
@@ -46,7 +45,7 @@ def criar_ppo(env, nome, pasta, seed):
 
 
 class Organizacao(unittest.TestCase):
-    def test_ppo_exportacao_e_retoma_sem_perder_logs(self):
+    def test_ppo_zip_e_retoma_sem_perder_logs(self):
         with tempfile.TemporaryDirectory() as folder, patch("ml.treino.treinador._criar_modelo", side_effect=criar_ppo):
             config = dict(modelo="ppo_mlp", passos=8, continuar=False, seed=42, guardar_cada=1)
             primeira = pathlib.Path(treinar(Ambiente(), config, folder))
@@ -56,9 +55,10 @@ class Organizacao(unittest.TestCase):
             self.assertTrue((primeira / "modelos/ppo_mlp.zip").exists())
             model = PPO.load(str(pathlib.Path(folder) / "ml/pesos/ppo_mlp.zip"), device="cpu")
             self.assertEqual(model.num_timesteps, 16)
-            data = carregar_json(str(pathlib.Path(folder) / "ml/pesos/ppo_mlp"))
+            self.assertFalse((pathlib.Path(folder) / "ml/pesos/ppo_mlp.json").exists())
+            politica = Politica("ppo_mlp", pathlib.Path(folder) / "ml/pesos/ppo_mlp.zip")
             for obs in np.random.default_rng(7).uniform(-1, 1, (30, 7)).astype(np.float32):
-                np.testing.assert_allclose(prever(data["camadas"], obs), model.predict(obs, deterministic=True)[0], atol=1e-6)
+                np.testing.assert_allclose(politica.prever(obs), model.predict(obs, deterministic=True)[0], atol=1e-6)
             self.assertEqual(json.loads((segunda / "configuracao.json").read_text())["estado"], "concluido")
 
     def test_lstm_reset_memoria_e_checkpoint(self):

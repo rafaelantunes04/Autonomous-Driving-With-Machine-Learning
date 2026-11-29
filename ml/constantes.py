@@ -12,8 +12,8 @@ FRAMES_POR_ACAO = 4
 # Nº de observações do modelo. Tem de ser igual a ObservacaoRL.TAMANHO.
 OBSERVACOES = 7
 
-# Pesos do modelo PPO-MLP (escritos pelo treino, lidos por corrida_ppo.py), relativos a ml/
-FICHEIRO_PESOS = os.path.join("pesos", "ppo_mlp.json")
+# Modelo PPO-MLP (ZIP escrito pelo treino, lido por corrida_ppo.py), relativos a ml/
+FICHEIRO_PESOS = os.path.join("pesos", "ppo_mlp.zip")
 
 
 def pasta_ml():

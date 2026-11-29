@@ -1,8 +1,7 @@
 """Controlador Python que conduz o carro com o modelo PPO treinado (via py4godot).
 
-Sem torch nem stable-baselines3: os pesos vêm de
-ml/pesos/ppo_mlp.json (escrito pelo treino) e a rede
-(MLP 7 -> 64 -> 64 -> 2, tanh) é calculada aqui em Python puro.
+O modelo vem de ml/pesos/ppo_mlp.zip (escrito pelo treino) e é carregado
+com stable-baselines3, em CPU, com ação determinística.
 
 As 7 observações (velocidade, ângulo das rodas e 5 raycasts) são calculadas no Godot (scripts/rl/observacao_rl.gd) e lidas
 com CarroAPI.observacao. Tal como no treino, o modelo escolhe uma ação a cada
@@ -12,8 +11,6 @@ IMPORTANTE: o nome da classe tem de ser igual ao nome do ficheiro
 (corrida_ppo.py -> class corrida_ppo).
 """
 
-import json
-import math
 import os
 import sys
 from pathlib import Path
@@ -28,23 +25,18 @@ from py4godot.classes import gdclass
 from py4godot.classes.Node import Node
 
 from ml.ambiente.carro_api import CarroAPI
+import numpy as np
+
 from ml.constantes import FICHEIRO_PESOS, FRAMES_POR_ACAO, OBSERVACOES, pasta_ml
+from ml.modelos.modelos_io import carregar_modelo, validar_espacos
 
 INTERVALO_PRINT = 1.0
 
 
 def _procurar_pesos():
-	"""Caminho do JSON de pesos, ou None se ainda não houver treino."""
+	"""Caminho do ZIP do modelo, ou None se ainda não houver treino."""
 	caminho = os.path.join(pasta_ml(), FICHEIRO_PESOS)
 	return caminho if os.path.isfile(caminho) else None
-
-
-def _carregar_rede(caminho):
-	with open(caminho, encoding="utf-8") as f:
-		return json.load(f)["camadas"]
-
-
-from ml.modelos.ppo_modelo import prever as _prever
 
 
 @gdclass
@@ -64,12 +56,13 @@ class corrida_ppo(Node):
 		if caminho is None:
 			print("[corrida_ppo] não encontrei %s. Treina primeiro (cena treino_ppo.tscn)" % FICHEIRO_PESOS)
 			return
-		rede = _carregar_rede(caminho)
-		entradas = len(rede[0]["w"][0])
-		if entradas != OBSERVACOES:
-			print("[corrida_ppo] %s espera %d observações e o carro dá %d: é de um modelo antigo. Treina de novo." % (caminho, entradas, OBSERVACOES))
+		modelo = carregar_modelo("ppo_mlp", caminho)
+		try:
+			validar_espacos(modelo, OBSERVACOES)
+		except ValueError:
+			print("[corrida_ppo] %s não corresponde às observações/ações do carro (%d observações): é de um modelo antigo. Treina de novo." % (caminho, OBSERVACOES))
 			return
-		self.rede = rede
+		self.rede = modelo
 		print("[corrida_ppo] pronto, pesos em", caminho)
 
 	def _physics_process(self, delta: float) -> None:
@@ -79,7 +72,8 @@ class corrida_ppo(Node):
 		self.tempo += delta
 
 		if self.frames % FRAMES_POR_ACAO == 0:
-			self.acao = _prever(self.rede, self.carro.observacao)
+			acao, _ = self.rede.predict(np.asarray(self.carro.observacao, dtype=np.float32), deterministic=True)
+			self.acao = np.asarray(acao).reshape(2).tolist()
 		self.frames += 1
 
 		if self.acao[0] >= 0:

@@ -1,17 +1,13 @@
-"""Checkpoints de treino e atores de condução. Os ficheiros são substituídos atomicamente."""
-import json
+"""Checkpoints de treino e carregamento dos modelos. Os ficheiros são substituídos atomicamente."""
 import os
 import shutil
 from pathlib import Path
-from ml.modelos.ppo_modelo import estado_ppo_mlp, carregar_estado
 
 
 def extensoes(nome_modelo):
 	if nome_modelo == "sac_mlp":
-		return (".zip", ".replay.pkl", ".json")
-	if nome_modelo == "ppo_mlp":
-		return (".zip", ".json")
-	if nome_modelo == "ppo_lstm":
+		return (".zip", ".replay.pkl")
+	if nome_modelo in ("ppo_mlp", "ppo_lstm"):
 		return (".zip",)
 	raise ValueError("Modelo desconhecido: " + nome_modelo)
 
@@ -22,18 +18,9 @@ def guardar(modelo, nome_modelo, destino):
 	Path(destino).parent.mkdir(parents=True, exist_ok=True)
 	modelo.save(destino + ".tmp.zip")
 	os.replace(destino + ".tmp.zip", destino + ".zip")
-	dados = None
-	if nome_modelo == "ppo_mlp":
-		dados = estado_ppo_mlp(modelo)
-	elif nome_modelo == "sac_mlp":
-		from ml.modelos.sac_modelo import exportar
+	if nome_modelo == "sac_mlp":
 		modelo.save_replay_buffer(destino + ".replay.tmp.pkl")
 		os.replace(destino + ".replay.tmp.pkl", destino + ".replay.pkl")
-		dados = exportar(modelo)
-	if dados is not None:
-		with open(destino + ".json.tmp", "w", encoding="utf-8") as f:
-			json.dump(dados, f, allow_nan=False)
-		os.replace(destino + ".json.tmp", destino + ".json")
 	print("[modelos] Guardado:", destino, flush=True)
 
 
@@ -45,6 +32,24 @@ def publicar(origem, destino, nome_modelo):
 		os.replace(str(destino) + ext + ".tmp", str(destino) + ext)
 
 
-def carregar_json(destino):
-	with open(str(destino) + ".json", encoding="utf-8") as f:
-		return json.load(f)
+def carregar_modelo(nome_modelo, caminho):
+	"""Carrega o ZIP de um modelo para conduzir (CPU, sem ambiente)."""
+	extensoes(nome_modelo)
+	if nome_modelo == "ppo_lstm":
+		from sb3_contrib import RecurrentPPO as Algoritmo
+	elif nome_modelo == "sac_mlp":
+		from stable_baselines3 import SAC as Algoritmo
+	else:
+		from stable_baselines3 import PPO as Algoritmo
+	return Algoritmo.load(str(caminho), device="cpu")
+
+
+def validar_espacos(modelo, observacoes=7):
+	"""O modelo tem de corresponder às observações e ações do carro."""
+	import numpy as np
+	if modelo.observation_space.shape != (observacoes,):
+		raise ValueError("Observações incompatíveis com o carro")
+	if (modelo.action_space.shape != (2,)
+			or not np.allclose(modelo.action_space.low, -1.0)
+			or not np.allclose(modelo.action_space.high, 1.0)):
+		raise ValueError("Ações incompatíveis com o carro")

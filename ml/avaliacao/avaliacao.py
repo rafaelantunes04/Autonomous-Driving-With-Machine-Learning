@@ -7,6 +7,7 @@ import shutil
 import statistics
 import time
 import numpy as np
+from ml.modelos.modelos_io import carregar_modelo, validar_espacos
 from ml.treino.experiencias import nova_execucao, proveniencia, escrever_json, sha256
 
 MODELOS = ("ppo_mlp", "sac_mlp", "ppo_lstm")
@@ -16,17 +17,8 @@ class Politica:
     """Uma instância por carro/modelo; memória reiniciada em cada episódio."""
     def __init__(self, nome, caminho):
         self.nome = nome
-        if nome == "ppo_lstm":
-            from sb3_contrib import RecurrentPPO
-            self.modelo = RecurrentPPO.load(str(caminho), device="cpu")
-            if self.modelo.observation_space.shape != (7,) or self.modelo.action_space.shape != (2,):
-                raise ValueError("Checkpoint LSTM incompatível com o ambiente")
-            if not np.allclose(self.modelo.action_space.low, -1) or not np.allclose(self.modelo.action_space.high, 1):
-                raise ValueError("Limites de ações LSTM incompatíveis")
-        else:
-            self.rede = json.loads(Path(caminho).read_text(encoding="utf-8"))
-            if nome == "sac_mlp" and (self.rede.get("algoritmo") != "SAC" or self.rede.get("observacoes") != 7):
-                raise ValueError("JSON SAC incompatível")
+        self.modelo = carregar_modelo(nome, caminho)
+        validar_espacos(self.modelo)
         self.reiniciar()
 
     def reiniciar(self):
@@ -34,16 +26,15 @@ class Politica:
         self.inicio = np.array([True], dtype=bool)
 
     def prever(self, obs):
+        obs = np.asarray(obs, dtype=np.float32)
+        if not np.isfinite(obs).all():
+            raise ValueError("Observação inválida na avaliação de " + self.nome)
         if self.nome == "ppo_lstm":
-            acao, self.memoria = self.modelo.predict(np.asarray(obs, dtype=np.float32),
-                state=self.memoria, episode_start=self.inicio, deterministic=True)
+            acao, self.memoria = self.modelo.predict(obs, state=self.memoria,
+                episode_start=self.inicio, deterministic=True)
             self.inicio[:] = False
-        elif self.nome == "ppo_mlp":
-            from ml.modelos.ppo_modelo import prever
-            acao = prever(self.rede["camadas"], obs)
         else:
-            from ml.modelos.sac_modelo import prever
-            acao = prever(self.rede, obs)
+            acao, _ = self.modelo.predict(obs, deterministic=True)
         acao = np.asarray(acao, dtype=np.float32)
         if acao.shape != (2,) or not np.isfinite(acao).all() or np.any(np.abs(acao) > 1.00001):
             raise ValueError("Ação inválida na avaliação de " + self.nome)
@@ -88,7 +79,7 @@ def avaliar(env, projeto, conjunto="validacao", contexto=None, *, seeds=None, no
     if not seeds or not nomes:
         raise ValueError("Avaliação sem pistas ou modelos")
     origem = Path(pasta_modelos) if pasta_modelos else projeto / "ml" / "pesos"
-    fontes = {nome: origem / (nome + (".zip" if nome == "ppo_lstm" else ".json")) for nome in nomes}
+    fontes = {nome: origem / (nome + ".zip") for nome in nomes}
     for nome, p in fontes.items():
         if nome not in MODELOS or not p.is_file():
             raise FileNotFoundError("Falta modelo para avaliação: " + str(p))
