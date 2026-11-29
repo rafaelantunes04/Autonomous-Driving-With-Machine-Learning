@@ -42,7 +42,16 @@ signal colidiu(colisor: Node, velocidade_kmh: float)
 # ------------------------------------------------------------------ Identificação
 @export var nome: String = ""
 @export var cor: Color = Color.WHITE
-@export var controlador: Node
+var controlador: Node   ## controlador externo (ex.: Python); vazio com o teclado
+
+@export_group("Teclado")
+## Se ativo, o próprio carro lê o teclado (sem controlador externo). As ações são
+## configuráveis para dois jogadores terem teclas diferentes (Input Map).
+@export var teclado: bool = false
+@export var acao_acelerar: StringName = &"ui_up"
+@export var acao_travar: StringName = &"ui_down"
+@export var acao_esquerda: StringName = &"ui_left"
+@export var acao_direita: StringName = &"ui_right"
 
 
 # ------------------------------------------------------------------ Constantes e estado
@@ -56,7 +65,7 @@ const FATOR_MARCHA_ATRAS := 0.5        ## fração da potência do motor usada e
 var estatisticas: EstatisticasCorrida   ## batidas, tempo e voltas (filho deste nó)
 
 
-# Comandos, ambos em [-1, 1]. Sem controlador ficam a 0 (carro parado).
+# Comandos, ambos em [-1, 1]. Vêm do teclado (se `teclado`) ou de um controlador externo; senão ficam a 0.
 var input_acel: float = 0.0   ## +1 acelera, -1 trava/marcha-atrás
 var input_dir: float = 0.0    ## +1 direita, -1 esquerda
 
@@ -67,24 +76,18 @@ var _acelerador: float = 0.0   ## acelerador suavizado
 
 
 # ------------------------------------------------------------------ Sensores e estado lido pelo Python
-@onready var _sensor_front: RayCast2D = $Front_Sensor
-@onready var _sensor_right: RayCast2D = $Right_Sensor
-@onready var _sensor_right_2: RayCast2D = $Right_Sensor_2
-@onready var _sensor_left: RayCast2D = $Left_Sensor
-@onready var _sensor_left_2: RayCast2D = $Left_Sensor_2
-
 # Estado dos sensores para a API (retorna um valor normalizado de 0.0 a 1.0)
 # 1.0 = Sem obstáculo / Alcance máximo; 0.0 = Colisão imediata na origem do raio.
 var estado_sensor_front: float:
-	get: return _ler_sensor(_sensor_front)
+	get: return _ler_sensor($Front_Sensor)
 var estado_sensor_right: float:
-	get: return _ler_sensor(_sensor_right)
+	get: return _ler_sensor($Right_Sensor)
 var estado_sensor_right_2: float:
-	get: return _ler_sensor(_sensor_right_2)
+	get: return _ler_sensor($Right_Sensor_2)
 var estado_sensor_left: float:
-	get: return _ler_sensor(_sensor_left)
+	get: return _ler_sensor($Left_Sensor)
 var estado_sensor_left_2: float:
-	get: return _ler_sensor(_sensor_left_2)
+	get: return _ler_sensor($Left_Sensor_2)
 
 
 ## Velocidade total (qualquer direção) em km/h.
@@ -137,20 +140,11 @@ func invalidar_observacao() -> void:
 	_obs_tick = -1
 
 
-var estado_obs_0: float:
-	get: return _obs(0)
-var estado_obs_1: float:
-	get: return _obs(1)
-var estado_obs_2: float:
-	get: return _obs(2)
-var estado_obs_3: float:
-	get: return _obs(3)
-var estado_obs_4: float:
-	get: return _obs(4)
-var estado_obs_5: float:
-	get: return _obs(5)
-var estado_obs_6: float:
-	get: return _obs(6)
+## estado_obs_0 ... estado_obs_6: o Python lê-os com get("estado_obs_N").
+func _get(propriedade: StringName) -> Variant:
+	if propriedade.begins_with("estado_obs_"):
+		return _obs(int(propriedade.trim_prefix("estado_obs_")))
+	return null
 
 
 # Treino por reforço (usado por treino_ppo.py via py4godot). Tudo em tipos simples.
@@ -198,6 +192,10 @@ var rl_motivo: int:                    ## ver TreinoRL.Motivo: 0 nenhum, 1 batid
 
 
 func _physics_process(delta: float) -> void:
+	if teclado:
+		input_acel = Input.get_axis(acao_travar, acao_acelerar)
+		input_dir = Input.get_axis(acao_esquerda, acao_direita)
+
 	velocity += _calcular_aceleracao(delta) * delta
 	_calcular_direcao(delta)
 	velocity = velocity.limit_length(velocidade_max)
@@ -212,11 +210,12 @@ func _physics_process(delta: float) -> void:
 
 ## Cria um carro completo (física, cor, controlador, estatísticas) e põe-no na
 ## cena atual, já no grupo "carros". Uso:
-##   Carro.instanciate(Color.YELLOW, ControladorTeclado, "Amarelo")
+##   Carro.instanciate(Color.YELLOW, null, "Amarelo")   # teclado
 ##   Carro.instanciate(Color.RED, load("res://main.py"), "Python")
-## `script_controlador` é o script que conduz o carro (um .gd ou um .py).
-## Sem nome, o carro chama-se "Carro N".
-static func instanciate(cor: Color = Color.WHITE, script_controlador: Script = ControladorTeclado, nome: String = "") -> Carro:
+## `script_controlador` é o script que conduz o carro (um .gd ou um .py, filho do
+## carro, que escreve input_acel/input_dir ou usa o CarroAPI). Sem script
+## (null), o carro é conduzido pelo teclado. Sem nome, chama-se "Carro N".
+static func instanciate(cor: Color = Color.WHITE, script_controlador: Script = null, nome: String = "") -> Carro:
 	var arvore := Engine.get_main_loop() as SceneTree
 	var posicao := arvore.get_nodes_in_group(GRUPO).size()   # 0 = o primeiro carro
 
@@ -230,10 +229,13 @@ static func instanciate(cor: Color = Color.WHITE, script_controlador: Script = C
 	carro.collision_layer = CAMADA_CARROS
 	carro.collision_mask = CAMADA_PAREDES
 
-	carro.controlador = Node.new()
-	carro.controlador.name = "Controlador"
-	carro.controlador.set_script(script_controlador)
-	carro.add_child(carro.controlador)
+	if script_controlador == null:
+		carro.teclado = true
+	else:
+		carro.controlador = Node.new()
+		carro.controlador.name = "Controlador"
+		carro.controlador.set_script(script_controlador)
+		carro.add_child(carro.controlador)
 
 	carro.estatisticas = EstatisticasCorrida.new()
 	carro.estatisticas.name = "Estatisticas"
@@ -344,11 +346,8 @@ func _calcular_direcao(delta: float) -> void:
 	direcao_rodas = lerpf(direcao_rodas, alvo, 1.0 - exp(-suavidade_direcao * delta))
 
 	# Frente = +X, direita = ângulo positivo
-	var roda_tras := position - transform.x * distancia_eixos / 2.0
-	var roda_frente := position + transform.x * distancia_eixos / 2.0
-	roda_tras += velocity * delta
-	roda_frente += velocity.rotated(direcao_rodas) * delta
-	var nova_direcao := (roda_frente - roda_tras).normalized()
+	var nova_direcao := (transform.x * distancia_eixos
+			+ (velocity.rotated(direcao_rodas) - velocity) * delta).normalized()
 
 	# Aderência diminui gradualmente com a velocidade
 	var grip := lerpf(aderencia_baixa, aderencia_alta,
@@ -365,17 +364,10 @@ func _calcular_direcao(delta: float) -> void:
 
 ## Lê um RayCast2D e devolve a distância normalizada (0.0 a 1.0).
 func _ler_sensor(sensor: RayCast2D) -> float:
-	if sensor == null:
-		return 1.0
-	if not sensor.is_enabled():
-		sensor.enabled = true
 	sensor.force_raycast_update()   # sem isto a leitura pode ser do tick anterior (ex.: logo após um reset)
 	if not sensor.is_colliding():
 		return 1.0  # Sem obstáculo detetado
 	
 	var ponto := sensor.get_collision_point()
-	var distancia_max := sensor.target_position.length()
-	if distancia_max <= 0.0:
-		return 0.0
 	var distancia := sensor.global_position.distance_to(ponto)
-	return clampf(distancia / distancia_max, 0.0, 1.0)
+	return clampf(distancia / sensor.target_position.length(), 0.0, 1.0)

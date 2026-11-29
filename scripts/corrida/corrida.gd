@@ -91,7 +91,7 @@ func _ready() -> void:
 	# Carro manual.
 	Carro.instanciate(
 		Color.YELLOW,
-		ControladorTeclado,
+		null,
 		"Manual"
 	)
 
