@@ -137,8 +137,10 @@ class Organizacao(unittest.TestCase):
             script = (ROOT / 'scripts/corrida/corrida.gd').read_text()
             padrao = re.search(r'var modelo_treino: String = "([^"]+)"', script)
             self.assertEqual(declarado.group(1) if declarado else padrao.group(1), algoritmo)
-        texto = (ROOT / "cenas/comparacao.tscn").read_text()
-        self.assertIn("demonstrar_ppo_lstm = true", texto)
+        # A corrida de comparação cria sempre os quatro carros (ver Corrida._iniciar_corrida).
+        script = (ROOT / "scripts/corrida/corrida.gd").read_text()
+        for controlador in ("controlador_teclado.gd", "corrida_ppo.py", "corrida_sac.py", "corrida_ppo_lstm.py"):
+            self.assertIn(controlador, script)
 
 
 if __name__ == "__main__":

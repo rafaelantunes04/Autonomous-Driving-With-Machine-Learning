@@ -9,8 +9,6 @@
 script = ExtResource("1")
 modo_treino = false
 modo_avaliacao = false
-demonstrar_sac = true
-demonstrar_ppo_lstm = true
 colisao_entre_carros = false
 partida_sobreposta = true
 
