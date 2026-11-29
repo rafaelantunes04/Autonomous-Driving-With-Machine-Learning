@@ -8,8 +8,12 @@
 [node name="Corrida" type="Node2D" unique_id=1835510182]
 script = ExtResource("1")
 modo_treino = true
-treino_continuar = true
+modelo_treino = "ppo_mlp"
+treino_passos = 100000
+treino_continuar = false
+treino_seed = 42
 treino_guardar_cada = 10
+treino_dispositivo = "cpu"
 velocidade_treino = 10.0
 
 [node name="Pista" type="Node2D" parent="." unique_id=352468234]

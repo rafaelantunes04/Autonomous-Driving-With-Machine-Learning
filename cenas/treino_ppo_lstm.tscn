@@ -13,7 +13,7 @@ treino_passos = 100000
 treino_continuar = false
 treino_seed = 42
 treino_guardar_cada = 10
-treino_dispositivo = "auto"
+treino_dispositivo = "cpu"
 velocidade_treino = 10.0
 
 [node name="Pista" type="Node2D" parent="."]
