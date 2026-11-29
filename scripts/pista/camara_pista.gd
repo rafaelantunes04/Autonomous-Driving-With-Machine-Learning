@@ -1,55 +1,81 @@
 extends Camera2D
 class_name CamaraPista
 
-## Tecla C alterna entre a vista geral da pista e seguir o carro.
-## A vista geral é definida pela Corrida (definir_vista_geral), por isso
-## acompanha sempre a pista atual e o tamanho da janela.
+## Câmara com dois modos: vista geral da pista (definida pela Corrida, por isso
+## acompanha a pista atual, o tamanho da janela e a zona ocupada pelo HUD) ou a
+## seguir um carro. As mudanças de modo fazem uma transição suave (posição e zoom).
 
-@export var zoom_seguir: Vector2 = Vector2(1.4, 1.4)
-@export var atraso_posicao: float = 5.0   # menor = mais atraso
-@export var atraso_rotacao: float = 2.5   # menor = roda mais devagar atrás do carro
-@export var atraso_zoom: float = 4.0
+## Velocidade da transição e do seguimento: maior = a câmara acompanha mais depressa.
+@export var suavidade: float = 10.0
 
-var alvo: Node2D
-var seguir: bool = false
-
-var _vista_posicao: Vector2 = Vector2.ZERO
-var _vista_zoom: Vector2 = Vector2.ONE
+var _vista_posicao := Vector2.ZERO
+var _vista_zoom := Vector2.ONE
+var _alvo: Node2D = null
+var _zoom_alvo := Vector2.ONE
+var _desvio_ecra := Vector2.ZERO
+var _a_transitar: bool = false
 
 
 func _ready() -> void:
-	ignore_rotation = false   # necessário para a câmara poder rodar
+	ignore_rotation = true
 
 
-## Guarda a vista geral. Se não estiver a seguir o carro, aplica-a logo.
+## Aplica a vista geral: posição (global) e zoom. Se a câmara estiver a seguir um
+## carro, só guarda a vista para quando voltar a ela.
 func definir_vista_geral(posicao_global: Vector2, nivel_zoom: Vector2) -> void:
 	_vista_posicao = posicao_global
 	_vista_zoom = nivel_zoom
-	if not seguir:
+	if _alvo == null and not _a_transitar:
 		global_position = posicao_global
 		zoom = nivel_zoom
 		rotation = 0.0
 
 
-## C alterna entre vista geral e seguir o carro.
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_C:
-		seguir = not seguir
+## Passa a seguir `alvo` com este zoom.
+func seguir(alvo: Node2D, nivel_zoom: Vector2) -> void:
+	_alvo = alvo
+	_zoom_alvo = nivel_zoom
+	_a_transitar = true
 
 
-## Move câmara, rotação e zoom suavemente em direção ao alvo atual.
-func _physics_process(delta: float) -> void:
-	var a_seguir := seguir and alvo != null
-	var alvo_pos := alvo.global_position if a_seguir else _vista_posicao
-	var alvo_zoom := zoom_seguir if a_seguir else _vista_zoom
-	# +90° para o carro aparecer a apontar para cima no ecrã
-	var alvo_rot := (alvo.rotation + PI / 2.0) if a_seguir else 0.0
-
-	global_position = global_position.lerp(alvo_pos, _suavizar(atraso_posicao, delta))
-	rotation = lerp_angle(rotation, alvo_rot, _suavizar(atraso_rotacao, delta))
-	zoom = zoom.lerp(alvo_zoom, _suavizar(atraso_zoom, delta))
+## Volta à vista geral.
+func vista_geral() -> void:
+	_alvo = null
+	_a_transitar = true
 
 
-## Fração do caminho a percorrer neste tick (independente dos FPS).
-func _suavizar(atraso: float, delta: float) -> float:
-	return 1.0 - exp(-atraso * delta)
+## Deslocamento (em pixéis do ecrã) do centro da zona livre do ecrã (a que o HUD não
+## tapa) em relação ao centro da janela. O carro seguido fica no centro dessa zona.
+func definir_desvio_ecra(desvio: Vector2) -> void:
+	_desvio_ecra = desvio
+
+
+func a_seguir() -> Node2D:
+	return _alvo
+
+
+func _process(delta: float) -> void:
+	var destino_posicao: Vector2
+	var destino_zoom: Vector2
+	if _alvo != null and is_instance_valid(_alvo):
+		destino_zoom = _zoom_alvo
+		destino_posicao = _alvo.global_position - _desvio_ecra / destino_zoom.x
+	elif _a_transitar:
+		_alvo = null
+		destino_zoom = _vista_zoom
+		destino_posicao = _vista_posicao
+	else:
+		return
+
+	var k := 1.0 - exp(-suavidade * delta)
+	global_position = global_position.lerp(destino_posicao, k)
+	# O zoom interpola-se em escala logarítmica para a transição parecer uniforme.
+	zoom = Vector2.ONE * exp(lerpf(log(zoom.x), log(destino_zoom.x), k))
+	rotation = 0.0
+
+	# Chegou à vista geral: fixa-a (e deixa de transitar).
+	if _alvo == null and global_position.distance_to(destino_posicao) < 1.0 \
+			and absf(zoom.x / destino_zoom.x - 1.0) < 0.005:
+		global_position = destino_posicao
+		zoom = destino_zoom
+		_a_transitar = false

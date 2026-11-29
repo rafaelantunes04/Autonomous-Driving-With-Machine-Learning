@@ -8,6 +8,10 @@ class_name Corrida
 @export var corridas_avaliacao: int = 10
 
 
+@export_group("Câmara")
+## Zoom ao seguir um carro (1 = tamanho real; menor = mais longe).
+@export var zoom_carro: float = 0.7
+
 @export_group("Carros e pista")
 @export var colisao_entre_carros: bool = false
 @export var partida_sobreposta: bool = true
@@ -45,6 +49,10 @@ const ESPACO_FRONTAL_GRELHA := 45.0
 
 var carros: Array[Carro] = []
 
+## Quem a câmara segue: -1 = vista geral, 0..n-1 = índice do carro.
+var _carro_seguido: int = -1
+var _rotulo_camara: Label
+
 var corrida_ativa: bool = false
 var tempo_corrida: float = 0.0
 var corrida_atual: int = 1
@@ -61,6 +69,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_camera)
 	_pista.pista_alterada.connect(_ao_pista_alterada)
 	_hud.continuar_clicado.connect(_iniciar_proxima_corrida)
+	_hud.area_alterada.connect(_fit_camera)
 
 	if modo_treino or modo_avaliacao:
 		if modo_avaliacao and _pista.usa_path_manual():
@@ -101,9 +110,7 @@ func _ready() -> void:
 		carros[i].estatisticas.volta_concluida.connect(_ao_concluir_volta.bind(i))
 
 	_hud.configurar_corrida(carros, voltas_para_vencer, tempo_maximo, corridas_avaliacao)
-
-	if not carros.is_empty():
-		_camera.alvo = carros[0]
+	_criar_rotulo_camara()
 
 	_ao_pista_alterada()
 
@@ -114,8 +121,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if modo_treino or modo_avaliacao:
 		return
 
+	# C: alternar a câmara entre a vista geral e cada carro.
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_C:
+		_proxima_camara()
+
 	# R: gerar uma pista nova.
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
 		if _pista.usa_path_manual():
 			print("A pista vem de um Path2D: a tecla R não gera pista nova.")
 			return
@@ -191,7 +202,7 @@ func _ao_pista_alterada() -> void:
 	_fit_camera()
 
 
-## Ajusta a câmara para mostrar toda a pista.
+## Ajusta a câmara para mostrar toda a pista na parte do ecrã que o HUD não tapa.
 func _fit_camera() -> void:
 	var linha := _pista.linha_central
 
@@ -203,12 +214,69 @@ func _fit_camera() -> void:
 		rect = rect.expand(ponto)
 	rect = rect.grow(_pista.largura)
 
-	var escala := get_viewport_rect().size / rect.size
+	# Zona livre do ecrã: tudo à direita do painel do HUD (se o painel for demasiado
+	# largo para a janela, ignora-se e usa-se o ecrã todo).
+	var ecra := get_viewport_rect().size
+	var margem_esquerda := _hud.margem_esquerda()
+	if margem_esquerda > ecra.x * 0.4:
+		margem_esquerda = 0.0
+	var livre := Rect2(margem_esquerda, 0.0, ecra.x - margem_esquerda, ecra.y)
 
-	_camera.definir_vista_geral(
-		_pista.to_global(rect.get_center()),
-		Vector2.ONE * minf(escala.x, escala.y)
-	)
+	var nivel := minf(livre.size.x / rect.size.x, livre.size.y / rect.size.y)
+
+	# A câmara olha para o centro do ecrã; desloca-se para que o centro da pista
+	# fique no centro da zona livre.
+	var desvio_ecra := livre.get_center() - ecra * 0.5
+	var centro_vista := rect.get_center() - desvio_ecra / nivel
+
+	_camera.definir_vista_geral(_pista.to_global(centro_vista), Vector2.ONE * nivel)
+	_camera.definir_desvio_ecra(desvio_ecra)
+
+	# Se estiver a seguir um carro, o zoom também depende da vista geral (nunca mais longe do que ela).
+	if _carro_seguido >= 0:
+		_camera.seguir(carros[_carro_seguido], Vector2.ONE * maxf(zoom_carro, nivel))
+
+
+# ------------------------------------------------------------------ Câmara: quem estamos a ver
+
+## Vista geral -> carro 1 -> carro 2 -> ... -> vista geral.
+func _proxima_camara() -> void:
+	if carros.is_empty():
+		return
+	_carro_seguido += 1
+	if _carro_seguido >= carros.size():
+		_carro_seguido = -1
+
+	if _carro_seguido < 0:
+		_camera.vista_geral()
+	else:
+		_fit_camera()   # aplica o desvio do ecrã e manda a câmara seguir este carro
+	_atualizar_rotulo_camara()
+
+
+func _criar_rotulo_camara() -> void:
+	_rotulo_camara = Label.new()
+	_rotulo_camara.anchor_left = 1.0
+	_rotulo_camara.anchor_right = 1.0
+	_rotulo_camara.offset_left = -300.0
+	_rotulo_camara.offset_right = -12.0
+	_rotulo_camara.offset_top = 8.0
+	_rotulo_camara.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_rotulo_camara.add_theme_color_override("font_outline_color", Color.BLACK)
+	_rotulo_camara.add_theme_constant_override("outline_size", 6)
+	_hud.add_child(_rotulo_camara)
+	_atualizar_rotulo_camara()
+
+
+func _atualizar_rotulo_camara() -> void:
+	if _rotulo_camara == null:
+		return
+	var quem := "Vista geral" if _carro_seguido < 0 else carros[_carro_seguido].nome
+	_rotulo_camara.text = "Câmara: %s  [C]" % quem
+	if _carro_seguido >= 0:
+		_rotulo_camara.add_theme_color_override("font_color", carros[_carro_seguido].cor)
+	else:
+		_rotulo_camara.add_theme_color_override("font_color", Color.WHITE)
 
 
 # ------------------------------------------------------------------ Campeonato

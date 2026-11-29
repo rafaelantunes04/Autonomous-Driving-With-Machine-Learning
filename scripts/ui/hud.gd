@@ -4,6 +4,9 @@ class_name HudCorrida
 ## Emitido quando o jogador clica no botão do painel de resultado.
 signal continuar_clicado
 
+## Emitido quando o painel do placar muda de tamanho (a câmara volta a enquadrar a pista).
+signal area_alterada
+
 ## Mostra rumo, ângulo das rodas e sensores do primeiro carro no placar.
 @export var mostrar_telemetria: bool = false
 
@@ -20,6 +23,7 @@ var _total_voltas: int = 5
 var _tempo_limite: float = 270.0
 var _total_corridas: int = 10
 
+var _painel_placar: PanelContainer
 var _container_carros: VBoxContainer
 var _melhor_geral: Label
 var _cabecalho_corrida: Label
@@ -44,6 +48,14 @@ func _ready() -> void:
 
 
 # ------------------------------------------------------------------ API pública
+
+## Largura (em px do ecrã) ocupada pelo placar, à esquerda, com uma pequena folga.
+## A Corrida usa-a para a pista não ficar escondida atrás do HUD.
+func margem_esquerda() -> float:
+	if _painel_placar == null:
+		return 0.0
+	return _painel_placar.position.x + _painel_placar.size.x + 12.0
+
 
 func configurar_corrida(
 	carros: Array[Carro],
@@ -217,6 +229,8 @@ func _criar_interface() -> void:
 	painel.custom_minimum_size = Vector2(230, 0)
 	painel.add_theme_stylebox_override("panel", _estilo(COR_PAINEL, 10))
 	add_child(painel)
+	_painel_placar = painel
+	painel.resized.connect(func() -> void: area_alterada.emit())
 
 	var principal := VBoxContainer.new()
 	principal.add_theme_constant_override("separation", 5)
