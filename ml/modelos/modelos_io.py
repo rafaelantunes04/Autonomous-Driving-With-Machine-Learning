@@ -35,21 +35,14 @@ def publicar(origem, destino, nome_modelo):
 def carregar_modelo(nome_modelo, caminho):
 	"""Carrega o ZIP de um modelo para conduzir (CPU, sem ambiente)."""
 	extensoes(nome_modelo)
-	if nome_modelo == "ppo_lstm":
-		from sb3_contrib import RecurrentPPO as Algoritmo
-	elif nome_modelo == "sac_mlp":
-		from stable_baselines3 import SAC as Algoritmo
-	else:
-		from stable_baselines3 import PPO as Algoritmo
+	match nome_modelo:
+		case "ppo_lstm":
+			from sb3_contrib import RecurrentPPO as Algoritmo
+		case "sac_mlp":
+			from stable_baselines3 import SAC as Algoritmo
+		case "ppo_mlp":
+			from stable_baselines3 import PPO as Algoritmo
+		case _:
+			raise ValueError("Modelo desconhecido")
+
 	return Algoritmo.load(str(caminho), device="cpu")
-
-
-def validar_espacos(modelo, observacoes=7):
-	"""O modelo tem de corresponder às observações e ações do carro."""
-	import numpy as np
-	if modelo.observation_space.shape != (observacoes,):
-		raise ValueError("Observações incompatíveis com o carro")
-	if (modelo.action_space.shape != (2,)
-			or not np.allclose(modelo.action_space.low, -1.0)
-			or not np.allclose(modelo.action_space.high, 1.0)):
-		raise ValueError("Ações incompatíveis com o carro")

@@ -7,7 +7,7 @@ import shutil
 import statistics
 import time
 import numpy as np
-from ml.modelos.modelos_io import carregar_modelo, validar_espacos
+from ml.modelos.modelos_io import carregar_modelo
 from ml.treino.experiencias import nova_execucao, proveniencia, escrever_json, sha256
 
 MODELOS = ("ppo_mlp", "sac_mlp", "ppo_lstm")
@@ -18,7 +18,6 @@ class Politica:
     def __init__(self, nome, caminho):
         self.nome = nome
         self.modelo = carregar_modelo(nome, caminho)
-        validar_espacos(self.modelo)
         self.reiniciar()
 
     def reiniciar(self):

@@ -2,12 +2,6 @@
 import os
 import sys
 from pathlib import Path
-try:
-    _RAIZ = str(Path(__file__).resolve().parents[2])
-except NameError:
-    _RAIZ = os.getcwd()
-if _RAIZ not in sys.path:
-    sys.path.insert(0, _RAIZ)
 import enum
 import queue
 import threading
