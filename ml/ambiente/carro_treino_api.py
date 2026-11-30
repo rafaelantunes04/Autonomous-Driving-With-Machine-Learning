@@ -28,8 +28,11 @@ class CarroTreinoAPI(CarroAPI):
 	def resultado(self):
 		"""Observação, recompensa e estado do episódio, num dicionário simples."""
 		motivo = int(self._ler("rl_motivo"))
+		s = self.sensores
 		return {
-			"obs": self.observacao,
+			# Mesma ordem de scripts/rl/observacao_rl.gd
+			"obs": [self.velocidade, self.angulo_rodas,
+				s["esquerda_2"], s["esquerda"], s["frente"], s["direita"], s["direita_2"]],
 			"recompensa": self._ler("rl_recompensa"),
 			"batidas": int(self._ler("rl_batidas")),
 			"progresso_fracao": self._ler("rl_progresso_fracao"),

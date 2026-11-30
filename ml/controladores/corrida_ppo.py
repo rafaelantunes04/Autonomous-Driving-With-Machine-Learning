@@ -4,7 +4,7 @@ O modelo vem de ml/pesos/ppo_mlp.zip (escrito pelo treino) e é carregado
 com stable-baselines3, em CPU, com ação determinística.
 
 As 7 observações (velocidade, ângulo das rodas e 5 raycasts) são calculadas no Godot (scripts/rl/observacao_rl.gd) e lidas
-com CarroAPI.observacao. Tal como no treino, o modelo escolhe uma ação a cada
+a partir das propriedades da CarroAPI (velocidade, angulo_rodas, sensores). Tal como no treino, o modelo escolhe uma ação a cada
 4 ticks de física e mantém-na entre escolhas.
 
 IMPORTANTE: o nome da classe tem de ser igual ao nome do ficheiro
@@ -72,7 +72,10 @@ class corrida_ppo(Node):
 		self.tempo += delta
 
 		if self.frames % FRAMES_POR_ACAO == 0:
-			acao, _ = self.rede.predict(np.asarray(self.carro.observacao, dtype=np.float32), deterministic=True)
+			s = self.carro.sensores
+			observacao = [self.carro.velocidade, self.carro.angulo_rodas,
+				s["esquerda_2"], s["esquerda"], s["frente"], s["direita"], s["direita_2"]]
+			acao, _ = self.rede.predict(np.asarray(observacao, dtype=np.float32), deterministic=True)
 			self.acao = np.asarray(acao).reshape(2).tolist()
 		self.frames += 1
 
@@ -85,4 +88,4 @@ class corrida_ppo(Node):
 		if self.tempo >= self.proximo_print:
 			self.proximo_print += INTERVALO_PRINT
 			print("[corrida_ppo] velocidade=%.0f km/h | acel=%.2f | volante=%.2f" % (
-				self.carro.velocidade, self.acao[0], self.acao[1]))
+				self.carro.velocidade_kmh, self.acao[0], self.acao[1]))

@@ -44,7 +44,10 @@ class corrida_sac(Node):
             self.episodio = episodio
             self.frames = 0
         if self.frames % FRAMES_POR_ACAO == 0:
-            acao, _ = self.rede.predict(np.asarray(self.carro.observacao, dtype=np.float32), deterministic=True)
+            s = self.carro.sensores
+            observacao = [self.carro.velocidade, self.carro.angulo_rodas,
+                          s["esquerda_2"], s["esquerda"], s["frente"], s["direita"], s["direita_2"]]
+            acao, _ = self.rede.predict(np.asarray(observacao, dtype=np.float32), deterministic=True)
             self.acao = np.asarray(acao).reshape(2).tolist()
         self.frames += 1
         self.carro.comando(*self.acao)

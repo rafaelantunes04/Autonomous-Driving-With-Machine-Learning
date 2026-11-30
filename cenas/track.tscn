@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://c17ds3oqf06ur"]
 
-[ext_resource type="Script" uid="uid://b54c4gypfgxfr" path="res://scripts/corrida/corrida.gd" id="1_corrida"]
-[ext_resource type="Script" uid="uid://bge6v70n3pduf" path="res://scripts/pista/camara_pista.gd" id="3_cam"]
+[ext_resource type="Script" uid="uid://bs3ug3fv8xwve" path="res://scripts/corrida/corrida.gd" id="1_corrida"]
+[ext_resource type="Script" uid="uid://cloq6rc8amowr" path="res://scripts/pista/camara_pista.gd" id="3_cam"]
 [ext_resource type="Script" uid="uid://duhq0mdx4kanp" path="res://scripts/ui/hud.gd" id="5_hud"]
 [ext_resource type="Script" uid="uid://c5r7wc3pra5ad" path="res://scripts/pista/pista.gd" id="6_pista"]
 

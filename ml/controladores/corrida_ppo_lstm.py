@@ -86,8 +86,10 @@ class corrida_ppo_lstm(Node):
 		# Atualiza a memória apenas quando escolhe uma nova ação,
 		# respeitando o mesmo intervalo usado no treino.
 		if self.frames % FRAMES_POR_ACAO == 0:
+			s = self.carro.sensores
 			observacao = np.asarray(
-				self.carro.observacao,
+				[self.carro.velocidade, self.carro.angulo_rodas,
+				s["esquerda_2"], s["esquerda"], s["frente"], s["direita"], s["direita_2"]],
 				dtype=np.float32,
 			)
 

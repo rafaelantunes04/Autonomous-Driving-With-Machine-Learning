@@ -99,7 +99,7 @@ var estado_rumo: float:             ## graus, 0 a 360 (0 = +X)
 
 
 # Observações do modelo (ObservacaoRL.TAMANHO valores), calculadas uma vez por tick de física.
-# O Python lê-as com get("estado_obs_0") ... get("estado_obs_6") (ver CarroAPI.observacao).
+# O Python lê estado_obs_0 (velocidade) e estado_obs_1 (ângulo das rodas) com get(); os sensores lê-os de estado_sensor_*.
 var _observacao_rl: ObservacaoRL
 var _obs_cache := PackedFloat32Array()
 var _obs_tick: int = -1
