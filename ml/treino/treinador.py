@@ -7,12 +7,10 @@ import traceback
 import torch
 
 from ml.constantes import HIPERPARAMETROS, MODELOS, pasta_pesos
-from ml.execucoes import nova_execucao, proveniencia, escrever_json, sha256
 from ml.modelos import algoritmo, extensoes, guardar, politica_sb3, publicar
 from ml.treino.registos_csv import criar_callbacks_csv
 from pathlib import Path
 import copy
-import time
 
 
 def ler_configuracao():
@@ -55,7 +53,6 @@ def _criar_modelo(env, nome_modelo, pasta, seed=42):
 	cls = algoritmo(nome_modelo)
 	dispositivo = _escolher_dispositivo(nome_modelo)
 
-	os.makedirs(os.path.join(pasta, "modelos"), exist_ok=True)
 	os.makedirs(os.path.join(pasta, "logs"), exist_ok=True)
 
 	env = Monitor(
@@ -165,9 +162,9 @@ def _criar_callback(nome_modelo, destino, cada, destino_publicado=None):
 
 
 def treinar(env, config, pasta):
-	"""Cada chamada cria uma execução própria; retomar nunca apaga os registos anteriores.
+	"""Treina e grava diretamente em <projeto>/ml/pesos/<modelo> (sem pastas por execução).
 
-	CSVs: <base>/logs/episodios_<modelo>.csv e treino_<modelo>.csv
+	CSVs: <projeto>/logs/episodios_<modelo>.csv e treino_<modelo>.csv
 	"""
 	if config["passos"] <= 0 or config["guardar_cada"] < 0:
 		raise ValueError("Passos deve ser positivo e intervalo de gravação não negativo")
@@ -175,64 +172,26 @@ def treinar(env, config, pasta):
 	if not 0 <= config.get("seed", 42) < 2**30:
 		raise ValueError("Seed de treino deve estar no intervalo [0, 2**30)")
 	projeto = Path(pasta)
-	base = Path(os.environ.get("TREINO_PASTA_SAIDA", str(projeto)))
 	nome = config["modelo"]
-	execucao = nova_execucao(base / "experiencias", nome)
-	destino = str(execucao / "modelos" / nome)
-	atual = os.path.join(pasta_pesos(base), nome)
-	meta = proveniencia(projeto)
-	meta.update({"configuracao": config, "estado": "a_preparar", "pasta": str(execucao)})
-	origem = {}
-	if config["continuar"]:
-		for ext in (".zip", ".replay.pkl"):
-			if Path(atual + ext).is_file():
-				origem[ext] = sha256(atual + ext)
-	meta["origem_sha256"] = origem
-	escrever_json(execucao / "configuracao.json", meta)
-	print("[treinador] Execução:", execucao, flush=True)
+	destino = os.path.join(pasta_pesos(projeto), nome)
 	modelo = None
 	pronto = False
-	inicio = time.perf_counter()
 	try:
-		(execucao / "logs").mkdir(exist_ok=True)
-		modelo = _criar_modelo(env, nome, str(execucao), config.get("seed", 42))
-		modelo = _preparar_ficheiro(modelo, nome, atual, config["continuar"])
+		modelo = _criar_modelo(env, nome, str(projeto), config.get("seed", 42))
+		modelo = _preparar_ficheiro(modelo, nome, destino, config["continuar"])
 		pronto = True
-		meta["estado"] = "a_treinar"
-		meta["dispositivo"] = str(modelo.device)
-		meta["passos_iniciais"] = modelo.num_timesteps
-		meta["parametros"] = {k: getattr(modelo, k, None) for k in (
-			"n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "learning_starts",
-			"buffer_size", "gradient_steps", "tau", "ent_coef", "vf_coef")}
-		# Algumas opções SAC, como ent_coef, podem ser tensores após load().
-		meta["parametros"] = {k: v if isinstance(v, (str, int, float, bool, type(None))) else str(v)
-							  for k, v in meta["parametros"].items()}
-		meta["arquitetura"] = str(modelo.policy)
-		escrever_json(execucao / "configuracao.json", meta)
-		callback = criar_callbacks_csv(nome, str(base / "logs"), execucao.name)
+		callback = criar_callbacks_csv(nome, str(projeto / "logs"))
 		if config["guardar_cada"]:
-			callback.append(_criar_callback(nome, destino, config["guardar_cada"], atual))
-		completo = config["continuar"] and bool(origem.get(".zip"))
+			callback.append(_criar_callback(nome, destino, config["guardar_cada"]))
+		completo = config["continuar"] and os.path.isfile(destino + ".zip")
 		modelo.learn(total_timesteps=config["passos"], callback=callback, progress_bar=False, log_interval=1,
 					 reset_num_timesteps=not completo)
-		meta["estado"] = "concluido"
-	except BaseException as erro:
-		meta["estado"] = "interrompido" if type(erro).__name__ in ("TreinoInterrompido", "KeyboardInterrupt") else "erro"
-		meta["erro"] = str(erro) or type(erro).__name__
-		raise
 	finally:
+		# Só grava se o modelo chegou a ficar pronto (não sobrescreve pesos se retomar falhou).
 		try:
 			if pronto:
 				guardar(modelo, nome, destino)
-				publicar(destino, atual, nome)
-				meta["passos_finais"] = modelo.num_timesteps
-		except BaseException as erro_gravacao:
-			meta["estado"] = "erro_gravacao"
-			meta["erro_gravacao"] = str(erro_gravacao)
-			raise
 		finally:
 			if modelo is not None:
 				modelo.get_env().close()
-			meta["tempo_real_segundos"] = time.perf_counter() - inicio
-			escrever_json(execucao / "configuracao.json", meta)
-	return str(execucao)
+	return destino

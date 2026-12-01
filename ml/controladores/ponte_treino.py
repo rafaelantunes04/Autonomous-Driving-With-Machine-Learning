@@ -38,12 +38,12 @@ class ponte_treino(Node):
 		limite_pistas = int(corrida.get("avaliacao_limite_pistas"))
 		pista = corrida.get_node("Pista")
 		contexto = {
-			"velocidade_simulacao": float(corrida.get("velocidade_simulacao")),
+			"velocidade_simulacao": float(corrida.get("velocidade_treino")),
 			"pista": {k: float(pista.get(k)) for k in ("largura", "num_pontos", "raio_min", "raio_max")},
 		}
 		config = None
 		if not avaliacao:
-			# As opções de treino só existem nas cenas de treino (scripts/corrida/corrida_treino.gd).
+			# As opções de treino só existem nas cenas de treino (scripts/corrida/corrida.gd).
 			from ml.treino.treinador import ler_configuracao
 			for variavel, propriedade in (
 				("TREINO_MODELO", "modelo_treino"),
