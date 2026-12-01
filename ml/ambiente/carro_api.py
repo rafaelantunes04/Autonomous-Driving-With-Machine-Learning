@@ -1,5 +1,8 @@
 """
 Camada de simplificação para comunicar com o carro no godot.
+
+CarroAPI serve a condução (controladores de corrida); CarroTreinoAPI acrescenta
+os comandos e resultados do treino por reforço (ver scripts/rl/treino_rl.gd).
 """
 
 import traceback
@@ -11,6 +14,9 @@ SENSORES = {
 	"direita": "estado_sensor_right",
 	"direita_2": "estado_sensor_right_2",
 }
+
+# Tem de seguir a ordem do enum TreinoRL.Motivo
+MOTIVOS = ("", "batida", "volta", "tempo")
 
 
 def _limitar(valor, minimo=-1.0, maximo=1.0):
@@ -31,37 +37,12 @@ class CarroAPI:
 
 	# comandos
 
-	def acelerar(self, forca):
-		"""
-		Pedal para a frente. `forca`: 0 (solto) a 1 (a fundo).
-		"""
-		self._escrever("input_acel", _limitar(forca, 0.0, 1.0))
-
-	def recuar(self, forca):
-		"""
-		Pedal para trás. `forca`: 0 a 1. 
-		Trava se ainda vai para a frente; Faz marcha-atrás quando está quase parado.
-		"""
-		self._escrever("input_acel", -_limitar(forca, 0.0, 1.0))
-
-	def virar(self, valor):
-		"""
-		Roda o volante. `valor`: -1 (todo à esquerda) a +1 (todo à direita).
-		"""
-		self._escrever("input_dir", _limitar(valor))
-
 	def comando(self, acelerar, virar):
 		"""
 		Pedal e volante de uma vez, ambos em [-1, 1].
 		"""
 		self._escrever("input_acel", _limitar(acelerar))
 		self._escrever("input_dir", _limitar(virar))
-
-	def parar(self):
-		"""
-		Larga o pedal e põe o volante a direito.
-		"""
-		self.comando(0.0, 0.0)
 
 	# leitura
 
@@ -71,31 +52,25 @@ class CarroAPI:
 		Velocidade na direção da frente, de -1 (marcha-atrás a fundo) a 1 (velocidade máxima).
 		"""
 		return self._ler("estado_obs_0")
- 
-	@property
-	def velocidade_kmh(self):
-		"""
-		Velocidade na direção da frente, em km/h (negativa em marcha-atrás). Só para depuração.
-		"""
-		return self._ler("estado_velocidade_kmh")
- 
-	@property
-	def rumo(self):
-		"""Direção para onde o carro aponta, em graus de 0 a 360 (0 = eixo +X)."""
-		return self._ler("estado_rumo")
- 
+
 	@property
 	def angulo_rodas(self):
 		"""Ângulo das rodas da frente, de -1 (todo à esquerda) a 1 (todo à direita); 1.0 = 30°.
- 
+
 		É a observação 1 do modelo, calculada no Godot (scripts/rl/observacao_rl.gd).
 		"""
 		return self._ler("estado_obs_1")
- 
+
 	@property
 	def sensores(self):
 		"""Leitura dos 5 raycasts, de 0.0 (parede encostada) a 1.0 (livre)."""
 		return {nome: self._ler(propriedade) for nome, propriedade in SENSORES.items()}
+
+	def observacao(self):
+		"""As 7 observações do modelo, na mesma ordem de scripts/rl/observacao_rl.gd."""
+		s = self.sensores
+		return [self.velocidade, self.angulo_rodas,
+			s["esquerda_2"], s["esquerda"], s["frente"], s["direita"], s["direita_2"]]
 
 	# ------------------------------------------------------------ interno
 
@@ -122,3 +97,36 @@ class CarroAPI:
 		self._erros_mostrados.add(chave)
 		print("[carro_api] %s('%s') falhou:" % (operacao, propriedade))
 		traceback.print_exc()
+
+
+class CarroTreinoAPI(CarroAPI):
+	"""CarroAPI com os comandos e resultados do treino."""
+
+	def reiniciar(self, seed):
+		"""Pista nova e carro na partida, parado e congelado até ao primeiro passo."""
+		self._escrever("rl_reset", int(seed))
+
+	def congelar(self, congelado):
+		"""True pára a física do carro (entre ações); False deixa-a correr."""
+		self._escrever("rl_congelado", bool(congelado))
+
+	def avaliar(self):
+		"""Fecha um passo: calcula a recompensa e se o episódio acabou."""
+		self._escrever("rl_avaliar", True)
+
+	def sair(self):
+		"""Fecha o jogo."""
+		self._escrever("rl_sair", True)
+
+	def resultado(self):
+		"""Observação, recompensa e estado do episódio, num dicionário simples."""
+		motivo = int(self._ler("rl_motivo"))
+		return {
+			"obs": self.observacao(),
+			"recompensa": self._ler("rl_recompensa"),
+			"batidas": int(self._ler("rl_batidas")),
+			"progresso_fracao": self._ler("rl_progresso_fracao"),
+			"tempo_simulado_s": self._ler("rl_tempo_simulado"),
+			"terminado": bool(self._ler("rl_terminado")),
+			"motivo": MOTIVOS[motivo] if 0 <= motivo < len(MOTIVOS) else "",
+		}

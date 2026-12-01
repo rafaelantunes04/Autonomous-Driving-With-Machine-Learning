@@ -138,7 +138,7 @@ func _get(propriedade: StringName) -> Variant:
 	return null
 
 
-# Treino por reforço (usado por treino_ppo.py via py4godot). Tudo em tipos simples.
+# Treino por reforço (usado por ponte_treino.py via py4godot). Tudo em tipos simples.
 var _treino_rl: TreinoRL
 
 

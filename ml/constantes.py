@@ -15,9 +15,46 @@ SAC_MLP = "sac_mlp"
 PPO_LSTM = "ppo_lstm"
 MODELOS = (PPO_MLP, SAC_MLP, PPO_LSTM)
 
+# Hiperparâmetros: definições escolhidas antes do treino (não são aprendidas).
+# Cada modelo tem o seu dicionário completo; vão diretamente para o construtor do SB3.
+HIPERPARAMETROS = {
+    PPO_MLP: {
+        "n_steps": 1024,          # passos recolhidos antes de cada ronda de atualização
+        "batch_size": 64,
+    },
+    SAC_MLP: {
+        "learning_starts": 1000,  # passos aleatórios antes de começar a aprender
+        "buffer_size": 100_000,   # experiências guardadas para reaprender
+        "batch_size": 256,
+        "learning_rate": 3e-4,
+        "train_freq": 1,
+        "gradient_steps": 1,
+        "gamma": 0.99,            # peso das recompensas futuras
+        "tau": 0.005,             # velocidade da rede alvo
+        "ent_coef": "auto",
+        "policy_kwargs": {"net_arch": [256, 256]},
+    },
+    PPO_LSTM: {
+        "learning_rate": 3e-4,
+        "n_steps": 1024,
+        "batch_size": 64,
+        "n_epochs": 10,           # vezes que os mesmos dados são reutilizados
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "clip_range": 0.2,        # limite da mudança da política por atualização
+        "policy_kwargs": {
+            "lstm_hidden_size": 128,
+            "n_lstm_layers": 1,
+            "shared_lstm": False,
+            "enable_critic_lstm": True,
+            "net_arch": {"pi": [64, 64], "vf": [64, 64]},
+        },
+    },
+}
+
 
 def pasta_ml():
-    """Pasta ml/ (onde estão o código, os pesos e os registos de ML)."""
+    """Pasta ml/ (onde estão o código e os pesos)."""
     return os.path.dirname(os.path.abspath(__file__))
 
 
@@ -30,25 +67,12 @@ def pasta_do_projeto():
     return candidatas[0]
 
 
-def _raiz_ml(projeto=None):
-    """ml/ do projeto dado; sem argumento, a ml/ deste código."""
-    return os.path.join(projeto, "ml") if projeto else pasta_ml()
-
-
 def pasta_pesos(projeto=None):
-    """Onde ficam os modelos treinados: <projeto>/ml/pesos."""
-    return os.path.join(_raiz_ml(projeto), "pesos")
-
-
-def pasta_logs(projeto=None):
-    """Registos de treino: <projeto>/ml/logs."""
-    return os.path.join(_raiz_ml(projeto), "logs")
-
-def caminho_pesos(nome, projeto=None):
-    """Caminho SEM extensão, para GUARDAR/PUBLICAR (guardar() e publicar() juntam .zip, .replay.pkl...)."""
-    return os.path.join(pasta_pesos(projeto), nome)
+    """Onde ficam os modelos treinados: <projeto>/ml/pesos (sem projeto, a ml/ deste código)."""
+    raiz = os.path.join(projeto, "ml") if projeto else pasta_ml()
+    return os.path.join(raiz, "pesos")
 
 
 def ficheiro_pesos(nome, projeto=None):
-    """Caminho do ZIP, para CARREGAR e para verificar se existe."""
-    return caminho_pesos(nome, projeto) + ".zip"
+    """Caminho do ZIP de um modelo, para o carregar e verificar se existe."""
+    return os.path.join(pasta_pesos(projeto), nome + ".zip")

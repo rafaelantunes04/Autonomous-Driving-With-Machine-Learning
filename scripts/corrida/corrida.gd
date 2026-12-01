@@ -90,8 +90,8 @@ func _ready() -> void:
 		if modo_avaliacao:
 			nome = "Avaliação " + conjunto_avaliacao
 
-		# Um único carro, controlado pela ponte Python (treino_ppo.py serve os três algoritmos).
-		Carro.instanciate(Color(0.20, 0.83, 0.49), load("res://ml/controladores/treino_ppo.py"), nome)
+		# Um único carro, controlado pela ponte Python (ponte_treino.py serve os três algoritmos).
+		Carro.instanciate(Color(0.20, 0.83, 0.49), load("res://ml/controladores/ponte_treino.py"), nome)
 	else:
 		# Cada linha cria um carro na pista. Para um carro não aparecer, comenta a sua linha.
 		Carro.instanciate(Color.YELLOW, load("res://scripts/carro/controlador_teclado.gd"), "Manual")

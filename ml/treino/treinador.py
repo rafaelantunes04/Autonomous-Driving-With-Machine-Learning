@@ -1,15 +1,17 @@
 """Gestão de treino PPO, SAC e PPO-LSTM, independente do Godot."""
 
-import csv
 import os
 import shutil
 import traceback
 
 import torch
 
-from ml.modelos.modelos_io import guardar, publicar
-from ml.treino.experiencias import nova_execucao, proveniencia, escrever_json, sha256
+from ml.constantes import HIPERPARAMETROS, MODELOS, pasta_pesos
+from ml.execucoes import nova_execucao, proveniencia, escrever_json, sha256
+from ml.modelos import algoritmo, extensoes, guardar, politica_sb3, publicar
+from ml.treino.registos_csv import criar_callbacks_csv
 from pathlib import Path
+import copy
 import time
 
 
@@ -45,28 +47,12 @@ def _escolher_dispositivo(nome_modelo):
 
 def _criar_modelo(env, nome_modelo, pasta, seed=42):
 	"""Cria o algoritmo e configura as respetivas redes."""
-	from stable_baselines3 import PPO, SAC
 	from stable_baselines3.common.monitor import Monitor
 
-	modelos = {
-		"ppo_mlp": (PPO, "MlpPolicy"),
-		"sac_mlp": (SAC, "MlpPolicy"),
-	}
+	if nome_modelo not in MODELOS:
+		raise ValueError("Modelo inválido: escolhe " + ", ".join(MODELOS))
 
-	if nome_modelo == "ppo_lstm":
-		from sb3_contrib import RecurrentPPO
-
-		modelos["ppo_lstm"] = (
-			RecurrentPPO,
-			"MlpLstmPolicy",
-		)
-
-	if nome_modelo not in modelos:
-		raise ValueError(
-            "Modelo inválido: escolhe ppo_mlp, sac_mlp ou ppo_lstm"
-		)
-
-	cls, politica = modelos[nome_modelo]
+	cls = algoritmo(nome_modelo)
 	dispositivo = _escolher_dispositivo(nome_modelo)
 
 	os.makedirs(os.path.join(pasta, "modelos"), exist_ok=True)
@@ -90,69 +76,26 @@ def _criar_modelo(env, nome_modelo, pasta, seed=42):
 		"device": dispositivo,
 	}
 
+	# Os ficheiros do TensorBoard ficam em <execucao>/logs/<SAC_1|PPO_1|...>/
 	try:
 		import tensorboard  # noqa: F401
 
-		kwargs["tensorboard_log"] = os.path.join(
-			pasta, "logs", "tensorboard"
-		)
+		kwargs["tensorboard_log"] = os.path.join(pasta, "logs")
 	except ImportError:
 		pass
 
-	if nome_modelo == "sac_mlp":
-		kwargs.update({
-			"learning_starts": 1000,
-			"buffer_size": 100_000,
-			"batch_size": 256,
-			"learning_rate": 3e-4,
-			"train_freq": 1,
-			"gradient_steps": 1,
-			"gamma": 0.99,
-			"tau": 0.005,
-			"ent_coef": "auto",
-			"policy_kwargs": {
-				"net_arch": [256, 256],
-			},
-		})
-
-	elif nome_modelo == "ppo_lstm":
-		kwargs.update({
-			"learning_rate": 3e-4,
-			"n_steps": 1024,
-			"batch_size": 64,
-			"n_epochs": 10,
-			"gamma": 0.99,
-			"gae_lambda": 0.95,
-			"clip_range": 0.2,
-			"policy_kwargs": {
-				"lstm_hidden_size": 128,
-				"n_lstm_layers": 1,
-				"shared_lstm": False,
-				"enable_critic_lstm": True,
-				"net_arch": {
-					"pi": [64, 64],
-					"vf": [64, 64],
-				},
-			},
-		})
-
-	else:
-		# PPO com MLP: mantém a configuração existente.
-		kwargs.update({
-			"n_steps": 1024,
-			"batch_size": 64,
-		})
+	kwargs.update(copy.deepcopy(HIPERPARAMETROS[nome_modelo]))
 
 	try:
-		return cls(politica, env, **kwargs)
+		return cls(politica_sb3(nome_modelo), env, **kwargs)
 	except Exception:
 		env.close()
 		raise
 
 
-def _fazer_backup(destino, extensoes):
+def _fazer_backup(destino, ficheiros):
 	"""Preserva a versão anterior antes de começar do zero."""
-	for extensao in extensoes:
+	for extensao in ficheiros:
 		origem = destino + extensao
 
 		if os.path.isfile(origem):
@@ -164,75 +107,28 @@ def _fazer_backup(destino, extensoes):
 
 def _preparar_ficheiro(modelo, nome_modelo, destino, continuar):
 	"""Carrega um treino anterior ou preserva os ficheiros existentes."""
-	if nome_modelo == "sac_mlp":
-		if continuar:
-			from stable_baselines3 import SAC
+	ficheiros = extensoes(nome_modelo)
 
-			for extensao in (".zip", ".replay.pkl"):
-				if not os.path.isfile(destino + extensao):
-					raise FileNotFoundError(
-                        "Falta ficheiro para retomar SAC: "
-						+ destino + extensao
-					)
-
-			novo = SAC.load(
-				destino + ".zip",
-				env=modelo.get_env(),
-				device=modelo.device,
-			)
-			novo.load_replay_buffer(destino + ".replay.pkl")
-
-			print(
-				"[SAC] Retomado aos",
-				novo.num_timesteps,
-				"passos",
-				flush=True,
-			)
-			return novo
-
-		_fazer_backup(destino, (".zip", ".replay.pkl"))
+	if not continuar:
+		_fazer_backup(destino, ficheiros)
 		return modelo
 
-	if nome_modelo == "ppo_lstm":
-		if continuar:
-			from sb3_contrib import RecurrentPPO
-
-			caminho = destino + ".zip"
-
-			if not os.path.isfile(caminho):
-				raise FileNotFoundError(
-                    "Falta ficheiro para retomar PPO-LSTM: "
-					+ caminho
-				)
-
-			novo = RecurrentPPO.load(
-				caminho,
-				env=modelo.get_env(),
-				device=modelo.device,
+	for extensao in ficheiros:
+		if not os.path.isfile(destino + extensao):
+			raise FileNotFoundError(
+				"Falta ficheiro para retomar " + nome_modelo + ": " + destino + extensao
 			)
 
-			print(
-				"[PPO-LSTM] Retomado aos",
-				novo.num_timesteps,
-				"passos",
-				flush=True,
-			)
-			return novo
+	novo = algoritmo(nome_modelo).load(
+		destino + ".zip",
+		env=modelo.get_env(),
+		device=modelo.device,
+	)
+	if ".replay.pkl" in ficheiros:
+		novo.load_replay_buffer(destino + ".replay.pkl")
 
-		_fazer_backup(destino, (".zip",))
-		return modelo
-
-	if nome_modelo == "ppo_mlp":
-		if continuar:
-			if not os.path.isfile(destino + ".zip"):
-				raise FileNotFoundError("Falta ficheiro para retomar PPO: " + destino + ".zip")
-			from stable_baselines3 import PPO
-			return PPO.load(destino + ".zip", env=modelo.get_env(), device=modelo.device)
-		else:
-			_fazer_backup(destino, (".zip",))
-		return modelo
-
-	raise ValueError("Modelo não suportado: " + nome_modelo)
+	print("[%s] Retomado aos %d passos" % (nome_modelo, novo.num_timesteps), flush=True)
+	return novo
 
 
 def _criar_callback(nome_modelo, destino, cada, destino_publicado=None):
@@ -268,47 +164,11 @@ def _criar_callback(nome_modelo, destino, cada, destino_publicado=None):
 	return GuardarPorEpisodios()
 
 
-COLUNAS_CSV = ("episodio", "data_hora", "passos", "recompensa", "duracao_passos", "tempo_s", "seed", "sucesso", "motivo")
-
-
-def _criar_callback_csv(caminho):
-	"""Callback do SB3 que acrescenta uma linha por episódio a `caminho` (CSV simples de estatísticas do treino)."""
-	from stable_baselines3.common.callbacks import BaseCallback
-
-	class EstatisticasCSV(BaseCallback):
-		def __init__(self):
-			super().__init__()
-			self.episodio = 0
-			if os.path.isfile(caminho):   # retoma: continua a numeração
-				with open(caminho, encoding="utf-8") as f:
-					self.episodio = max(0, sum(1 for _ in f) - 1)
-
-		def _on_step(self):
-			for info in self.locals.get("infos", ()):
-				ep = info.get("episode")
-				if ep is None:
-					continue
-				self.episodio += 1
-				novo = not os.path.isfile(caminho)
-				try:
-					with open(caminho, "a", newline="", encoding="utf-8") as f:
-						w = csv.writer(f)
-						if novo:
-							w.writerow(COLUNAS_CSV)
-						w.writerow([
-							self.episodio, time.strftime("%Y-%m-%d %H:%M:%S"), self.num_timesteps,
-							round(float(ep["r"]), 4), int(ep["l"]), round(float(ep["t"]), 2),
-							ep.get("seed", ""), ep.get("is_success", ""), ep.get("motivo", ""),
-						])
-				except Exception:   # um erro a escrever o CSV não deve matar o treino
-					traceback.print_exc()
-			return True
-
-	return EstatisticasCSV()
-
-
 def treinar(env, config, pasta):
-	"""Cada chamada cria uma execução própria; retomar nunca apaga os registos anteriores."""
+	"""Cada chamada cria uma execução própria; retomar nunca apaga os registos anteriores.
+
+	CSVs: <base>/logs/episodios_<modelo>.csv e treino_<modelo>.csv
+	"""
 	if config["passos"] <= 0 or config["guardar_cada"] < 0:
 		raise ValueError("Passos deve ser positivo e intervalo de gravação não negativo")
 	# As pistas reservadas estão fora do intervalo usado pelo treino aleatório.
@@ -319,7 +179,7 @@ def treinar(env, config, pasta):
 	nome = config["modelo"]
 	execucao = nova_execucao(base / "experiencias", nome)
 	destino = str(execucao / "modelos" / nome)
-	atual = str(base / "ml" / "pesos" / nome)
+	atual = os.path.join(pasta_pesos(base), nome)
 	meta = proveniencia(projeto)
 	meta.update({"configuracao": config, "estado": "a_preparar", "pasta": str(execucao)})
 	origem = {}
@@ -349,11 +209,11 @@ def treinar(env, config, pasta):
 							  for k, v in meta["parametros"].items()}
 		meta["arquitetura"] = str(modelo.policy)
 		escrever_json(execucao / "configuracao.json", meta)
-		callback = [_criar_callback_csv(str(execucao / "logs" / "episodios.csv"))]
+		callback = criar_callbacks_csv(nome, str(base / "logs"), execucao.name)
 		if config["guardar_cada"]:
 			callback.append(_criar_callback(nome, destino, config["guardar_cada"], atual))
 		completo = config["continuar"] and bool(origem.get(".zip"))
-		modelo.learn(total_timesteps=config["passos"], callback=callback, progress_bar=False,
+		modelo.learn(total_timesteps=config["passos"], callback=callback, progress_bar=False, log_interval=1,
 					 reset_num_timesteps=not completo)
 		meta["estado"] = "concluido"
 	except BaseException as erro:

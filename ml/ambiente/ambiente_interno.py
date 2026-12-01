@@ -1,7 +1,7 @@
 """Ambiente Gymnasium que fala com o Godot sem TCP.
 
 Corre na thread de treino. Em vez de sockets, troca mensagens com o nó
-treino_ppo.py (que corre na thread de física do Godot) através de duas filas.
+ponte_treino.py (que corre na thread de física do Godot) através de duas filas.
 Não importa nada do Godot, por isso também pode ser testado à parte.
 """
 

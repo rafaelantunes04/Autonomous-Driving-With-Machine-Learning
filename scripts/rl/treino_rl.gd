@@ -2,9 +2,9 @@ extends RefCounted
 class_name TreinoRL
 ## Regras do treino por reforço (recompensa e fim de episódio) para UM carro.
 ## Não fala com o Python: o Carro expõe estes valores como propriedades simples
-## (rl_*) e quem treina (treino_ppo.py, via py4godot) lê-as com get().
+## (rl_*) e quem treina (ponte_treino.py, via py4godot) lê-as com get().
 
-## A ordem faz parte da interface com o Python (MOTIVOS em carro_treino_api.py).
+## A ordem faz parte da interface com o Python (MOTIVOS em ml/ambiente/carro_api.py).
 enum Motivo { NENHUM, BATIDA, VOLTA, TEMPO }
 
 ## Ticks de física por ação. Tem de ser igual a FRAMES_POR_ACAO em constantes.py.

@@ -6,7 +6,7 @@ import numpy as np
 
 from ml.ambiente.carro_api import CarroAPI
 from ml.constantes import FRAMES_POR_ACAO, PPO_LSTM, ficheiro_pesos
-from ml.modelos.modelos_io import carregar_modelo
+from ml.modelos import carregar_modelo
 
 from py4godot.classes import gdclass
 from py4godot.classes.Node import Node

@@ -6,38 +6,9 @@ import os
 import shutil
 import statistics
 import time
-import numpy as np
-from ml.modelos.modelos_io import carregar_modelo
-from ml.treino.experiencias import nova_execucao, proveniencia, escrever_json, sha256
-
-MODELOS = ("ppo_mlp", "sac_mlp", "ppo_lstm")
-
-
-class Politica:
-    """Uma instância por carro/modelo; memória reiniciada em cada episódio."""
-    def __init__(self, nome, caminho):
-        self.nome = nome
-        self.modelo = carregar_modelo(nome, caminho)
-        self.reiniciar()
-
-    def reiniciar(self):
-        self.memoria = None
-        self.inicio = np.array([True], dtype=bool)
-
-    def prever(self, obs):
-        obs = np.asarray(obs, dtype=np.float32)
-        if not np.isfinite(obs).all():
-            raise ValueError("Observação inválida na avaliação de " + self.nome)
-        if self.nome == "ppo_lstm":
-            acao, self.memoria = self.modelo.predict(obs, state=self.memoria,
-                episode_start=self.inicio, deterministic=True)
-            self.inicio[:] = False
-        else:
-            acao, _ = self.modelo.predict(obs, deterministic=True)
-        acao = np.asarray(acao, dtype=np.float32)
-        if acao.shape != (2,) or not np.isfinite(acao).all() or np.any(np.abs(acao) > 1.00001):
-            raise ValueError("Ação inválida na avaliação de " + self.nome)
-        return acao
+from ml.constantes import MODELOS
+from ml.execucoes import nova_execucao, proveniencia, escrever_json, sha256
+from ml.modelos import Politica
 
 
 def carregar_seeds(projeto, conjunto):
