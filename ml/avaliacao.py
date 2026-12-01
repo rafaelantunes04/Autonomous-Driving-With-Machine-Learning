@@ -1,14 +1,47 @@
 """Avaliação independente de cada modelo em pistas fixas, sem aprendizagem."""
 from pathlib import Path
 import csv
+import hashlib
 import json
 import os
 import shutil
 import statistics
 import time
 from ml.constantes import MODELOS
-from ml.execucoes import nova_execucao, proveniencia, escrever_json, sha256
 from ml.modelos import Politica
+
+
+# Ficheiros de código identificados por SHA-256 no configuracao.json de cada avaliação.
+FONTES = ("ml/avaliacao.py", "ml/modelos.py", "ml/constantes.py", "ml/treino/treinador.py")
+
+
+def sha256(caminho):
+    h = hashlib.sha256()
+    with open(caminho, "rb") as f:
+        for bloco in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloco)
+    return h.hexdigest()
+
+
+def escrever_json(caminho, dados):
+    Path(caminho).write_text(json.dumps(dados, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def proveniencia(projeto):
+    """SHA-256 do código usado na avaliação (só os ficheiros que existem)."""
+    projeto = Path(projeto)
+    return {"fontes_sha256": {rel: sha256(projeto / rel) for rel in FONTES if (projeto / rel).is_file()}}
+
+
+def nova_pasta(base, conjunto):
+    """Cria <base>/<conjunto>/<data-hora>; se já existir, acrescenta -2, -3..."""
+    pasta = Path(base) / conjunto / time.strftime("%Y%m%d-%H%M%S")
+    candidata, n = pasta, 1
+    while candidata.exists():
+        n += 1
+        candidata = pasta.with_name(pasta.name + "-" + str(n))
+    candidata.mkdir(parents=True)
+    return candidata
 
 
 def carregar_seeds(projeto, conjunto):
@@ -54,7 +87,7 @@ def avaliar(env, projeto, conjunto="validacao", contexto=None, *, seeds=None, no
         if nome not in MODELOS or not p.is_file():
             raise FileNotFoundError("Falta modelo para avaliação: " + str(p))
     base = Path(os.environ.get("AVALIACAO_PASTA_SAIDA", str(projeto / "resultados")))
-    saida = nova_execucao(base, conjunto)
+    saida = nova_pasta(base, conjunto)
     (saida / "modelos").mkdir()
     politicas = {}
     for nome, p in fontes.items():
