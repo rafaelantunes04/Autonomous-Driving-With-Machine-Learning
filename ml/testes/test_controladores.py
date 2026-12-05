@@ -4,14 +4,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import numpy as np
 import torch
-from ml.constantes import FRAMES_POR_ACAO, MODELOS, ficheiro_pesos
+from ml.config import FRAMES_POR_ACAO, MODELOS, ficheiro_pesos
 from ml.ambiente.carro_api import CarroAPI, CarroTreinoAPI
 from ml.testes.ambiente_falso import NoFalso
 
 torch.set_num_threads(1)
 
-CARRO = dict(estado_obs_0=.5, estado_obs_1=-.25, estado_sensor_left_2=.1, estado_sensor_left=.2,
-             estado_sensor_front=.3, estado_sensor_right=.4, estado_sensor_right_2=.5,
+CARRO = dict(estado_obs_0=.5, estado_obs_1=-.25, estado_obs_2=.1, estado_obs_3=.2,
+             estado_obs_4=.3, estado_obs_5=.4, estado_obs_6=.5,
              input_acel=0.0, input_dir=0.0, episodio_id=1)
 
 # modelo -> módulo/classe do controlador de corrida (ml/controladores/)
@@ -90,8 +90,21 @@ class Controladores(unittest.TestCase):
                 for _ in range(FRAMES_POR_ACAO - 1):
                     ctl._physics_process(1 / 60)
                     self.assertEqual(ctl.acao, primeira)   # mantém a ação entre decisões
-                no.p["episodio_id"] = 2                   # novo episódio: ação nula e memória limpa
-                ctl._physics_process(1 / 60)
+                no.p["episodio_id"] = 2                   # novo episódio: memória limpa
+                chamadas = []
+                prever = ctl.modelo.modelo.predict
+
+                def espiar(*args, **kwargs):
+                    inicio = kwargs.get("episode_start")
+                    chamadas.append((kwargs.get("state"), None if inicio is None else inicio.copy()))
+                    return prever(*args, **kwargs)
+
+                with patch.object(ctl.modelo.modelo, "predict", espiar):
+                    ctl._physics_process(1 / 60)
+                self.assertEqual(len(chamadas), 1)
+                if nome == "ppo_lstm":
+                    self.assertIsNone(chamadas[0][0])
+                    self.assertTrue(chamadas[0][1].all())
                 np.testing.assert_allclose(ctl.acao, primeira, atol=1e-6)
 
 

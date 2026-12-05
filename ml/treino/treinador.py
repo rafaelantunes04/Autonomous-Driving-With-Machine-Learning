@@ -1,49 +1,38 @@
 """Gestão de treino PPO, SAC e PPO-LSTM, independente do Godot."""
 
+import copy
+import glob
 import os
 import shutil
+import time
 import traceback
+from pathlib import Path
 
 import torch
 
-from ml.constantes import HIPERPARAMETROS, MODELOS, pasta_pesos
-from ml.modelos import algoritmo, extensoes, guardar, politica_sb3, publicar
+from ml.ambiente.ambiente_interno import TreinoInterrompido
+from ml.config import HIPERPARAMETROS, MODELOS, PPO_MLP, SEED_RESERVADA, pasta_logs, pasta_pesos
+from ml.modelos import algoritmo, extensoes, guardar, politica_sb3
 from ml.treino.registos_csv import criar_callbacks_csv
-from pathlib import Path
-import copy
+
+# Quantas cópias .anterior.<data> e .parcial.<data> se mantêm por modelo.
+COPIAS_A_MANTER = 5
 
 
-def ler_configuracao():
-	"""Lê as opções de treino definidas pela ponte com o Godot."""
-	return {
-		"modelo": os.environ.get("TREINO_MODELO", "ppo_mlp"),
-		"passos": int(os.environ.get("TREINO_PASSOS", "100000")),
-		"continuar": os.environ.get("TREINO_CONTINUAR", "0") == "1",
-		"seed": int(os.environ.get("TREINO_SEED", "42")),
-		"guardar_cada": int(
-			os.environ.get("TREINO_GUARDAR_CADA_EPISODIOS", "100")
-		),
-	}
-
-
-def _escolher_dispositivo(nome_modelo):
-	opcao = os.environ.get("TREINO_DISPOSITIVO", "auto")
-
+def _escolher_dispositivo(nome_modelo, opcao="auto"):
 	if opcao not in ("auto", "cpu", "cuda"):
-		raise ValueError(
-            "TREINO_DISPOSITIVO deve ser auto, cpu ou cuda"
-		)
+		raise ValueError("Dispositivo de treino deve ser auto, cpu ou cuda")
 
 	if opcao != "auto":
 		return opcao
 
-	if nome_modelo == "ppo_mlp":
+	if nome_modelo == PPO_MLP:
 		return "cpu"
 
 	return "cuda" if torch.cuda.is_available() else "cpu"
 
 
-def _criar_modelo(env, nome_modelo, pasta, seed=42):
+def _criar_modelo(env, nome_modelo, pasta, seed=42, dispositivo="auto"):
 	"""Cria o algoritmo e configura as respetivas redes."""
 	from stable_baselines3.common.monitor import Monitor
 
@@ -51,9 +40,9 @@ def _criar_modelo(env, nome_modelo, pasta, seed=42):
 		raise ValueError("Modelo inválido: escolhe " + ", ".join(MODELOS))
 
 	cls = algoritmo(nome_modelo)
-	dispositivo = _escolher_dispositivo(nome_modelo)
+	dispositivo = _escolher_dispositivo(nome_modelo, dispositivo)
 
-	os.makedirs(os.path.join(pasta, "logs"), exist_ok=True)
+	os.makedirs(pasta_logs(pasta), exist_ok=True)
 
 	env = Monitor(
 		env,
@@ -73,11 +62,11 @@ def _criar_modelo(env, nome_modelo, pasta, seed=42):
 		"device": dispositivo,
 	}
 
-	# Os ficheiros do TensorBoard ficam em <execucao>/logs/<SAC_1|PPO_1|...>/
+	# Os ficheiros do TensorBoard ficam em <projeto>/logs/<SAC_1|PPO_1|...>/
 	try:
 		import tensorboard  # noqa: F401
 
-		kwargs["tensorboard_log"] = os.path.join(pasta, "logs")
+		kwargs["tensorboard_log"] = pasta_logs(pasta)
 	except ImportError:
 		pass
 
@@ -90,25 +79,41 @@ def _criar_modelo(env, nome_modelo, pasta, seed=42):
 		raise
 
 
-def _fazer_backup(destino, ficheiros):
-	"""Preserva a versão anterior antes de começar do zero."""
-	for extensao in ficheiros:
-		origem = destino + extensao
+def _carimbo():
+	"""Data e hora para nomes de ficheiros; ordena cronologicamente."""
+	agora = time.time_ns()
+	return time.strftime("%Y%m%d-%H%M%S", time.localtime(agora // 10**9)) + "-%09d" % (agora % 10**9)
 
-		if os.path.isfile(origem):
-			shutil.copyfile(
-				origem,
-				destino + ".anterior" + extensao,
-			)
+
+def _limpar_copias(prefixo, ficheiros):
+	"""Mantém só as COPIAS_A_MANTER cópias mais recentes com este prefixo."""
+	copias = sorted(glob.glob(glob.escape(prefixo) + "*.zip"))
+
+	for caminho in copias[:-COPIAS_A_MANTER]:
+		base = caminho[:-len(".zip")]
+
+		for extensao in ficheiros:
+			if os.path.isfile(base + extensao):
+				os.remove(base + extensao)
+
+
+def _fazer_backup(destino, ficheiros):
+	"""Copia a versão atual para <destino>.anterior.<data> antes de a substituir."""
+	copia = destino + ".anterior." + _carimbo()
+
+	for extensao in ficheiros:
+		if os.path.isfile(destino + extensao):
+			shutil.copyfile(destino + extensao, copia + extensao)
+
+	_limpar_copias(destino + ".anterior.", ficheiros)
 
 
 def _preparar_ficheiro(modelo, nome_modelo, destino, continuar):
-	"""Carrega um treino anterior ou preserva os ficheiros existentes."""
-	ficheiros = extensoes(nome_modelo)
-
+	"""Carrega um treino anterior; num treino do zero devolve o modelo novo."""
 	if not continuar:
-		_fazer_backup(destino, ficheiros)
 		return modelo
+
+	ficheiros = extensoes(nome_modelo)
 
 	for extensao in ficheiros:
 		if not os.path.isfile(destino + extensao):
@@ -128,7 +133,7 @@ def _preparar_ficheiro(modelo, nome_modelo, destino, continuar):
 	return novo
 
 
-def _criar_callback(nome_modelo, destino, cada, destino_publicado=None):
+def _criar_callback(nome_modelo, destino, cada):
 	"""Guarda o modelo a cada número definido de episódios."""
 	from stable_baselines3.common.callbacks import BaseCallback
 
@@ -146,8 +151,6 @@ def _criar_callback(nome_modelo, destino, cada, destino_publicado=None):
 				if self.episodios % cada == 0:
 					try:
 						guardar(self.model, nome_modelo, destino)
-						if destino_publicado is not None:
-							publicar(destino, destino_publicado, nome_modelo)
 						print(
 							"[treinador] Episódio",
 							self.episodios,
@@ -162,36 +165,53 @@ def _criar_callback(nome_modelo, destino, cada, destino_publicado=None):
 
 
 def treinar(env, config, pasta):
-	"""Treina e grava diretamente em <projeto>/ml/pesos/<modelo> (sem pastas por execução).
+	"""Treina e grava em <projeto>/ml/pesos/<modelo> (sem pastas por execução).
+
+	Um treino do zero com um modelo já existente grava em <modelo>.parcial.<data>
+	e só substitui o modelo (com cópia .anterior.<data>) se chegar ao fim.
 
 	CSVs: <projeto>/logs/episodios_<modelo>.csv e treino_<modelo>.csv
 	"""
 	if config["passos"] <= 0 or config["guardar_cada"] < 0:
 		raise ValueError("Passos deve ser positivo e intervalo de gravação não negativo")
 	# As pistas reservadas estão fora do intervalo usado pelo treino aleatório.
-	if not 0 <= config.get("seed", 42) < 2**30:
+	if not 0 <= config.get("seed", 42) < SEED_RESERVADA:
 		raise ValueError("Seed de treino deve estar no intervalo [0, 2**30)")
 	projeto = Path(pasta)
 	nome = config["modelo"]
 	destino = os.path.join(pasta_pesos(projeto), nome)
 	modelo = None
-	pronto = False
 	try:
-		modelo = _criar_modelo(env, nome, str(projeto), config.get("seed", 42))
+		modelo = _criar_modelo(env, nome, str(projeto), config.get("seed", 42),
+							   config.get("dispositivo", "auto"))
 		modelo = _preparar_ficheiro(modelo, nome, destino, config["continuar"])
-		pronto = True
-		callback = criar_callbacks_csv(nome, str(projeto / "logs"))
+		ficheiros = extensoes(nome)
+		provisorio = not config["continuar"] and os.path.isfile(destino + ".zip")
+		gravacao = destino + ".parcial." + _carimbo() if provisorio else destino
+		callback = criar_callbacks_csv(nome, pasta_logs(str(projeto)))
 		if config["guardar_cada"]:
-			callback.append(_criar_callback(nome, destino, config["guardar_cada"]))
-		completo = config["continuar"] and os.path.isfile(destino + ".zip")
-		modelo.learn(total_timesteps=config["passos"], callback=callback, progress_bar=False, log_interval=1,
-					 reset_num_timesteps=not completo)
-	finally:
-		# Só grava se o modelo chegou a ficar pronto (não sobrescreve pesos se retomar falhou).
+			callback.append(_criar_callback(nome, gravacao, config["guardar_cada"]))
 		try:
-			if pronto:
-				guardar(modelo, nome, destino)
-		finally:
-			if modelo is not None:
-				modelo.get_env().close()
+			modelo.learn(total_timesteps=config["passos"], callback=callback, progress_bar=False,
+						 log_interval=1, reset_num_timesteps=not config["continuar"])
+		except TreinoInterrompido:
+			# Interrupção controlada (fechar o jogo): grava o que há, sem tocar num modelo anterior.
+			if modelo.num_timesteps > 0:
+				guardar(modelo, nome, gravacao)
+				if provisorio:
+					_limpar_copias(destino + ".parcial.", ficheiros)
+					print("[treinador] Interrompido: o modelo anterior não foi alterado. Parcial em",
+						  gravacao, flush=True)
+			raise
+		# Só se chega aqui se o treino terminou; num erro inesperado não há gravação final.
+		if provisorio:
+			_fazer_backup(destino, ficheiros)
+		guardar(modelo, nome, destino)
+		if provisorio:
+			for extensao in ficheiros:
+				if os.path.isfile(gravacao + extensao):
+					os.remove(gravacao + extensao)
+	finally:
+		if modelo is not None:
+			modelo.get_env().close()
 	return destino

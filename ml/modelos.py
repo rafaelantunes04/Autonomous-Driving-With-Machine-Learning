@@ -4,12 +4,11 @@ Os imports do SB3 são feitos só quando precisam (sb3_contrib só é exigido pe
 """
 import importlib
 import os
-import shutil
 from pathlib import Path
 
 import numpy as np
 
-from ml.constantes import MODELOS, PPO_LSTM, PPO_MLP, SAC_MLP
+from ml.config import MODELOS, NUM_ACOES, PPO_LSTM, PPO_MLP, SAC_MLP
 
 # nome -> (módulo, classe, política, ficheiros que cada gravação produz)
 REGISTO = {
@@ -55,14 +54,6 @@ def guardar(modelo, nome_modelo, destino):
 	print("[modelos] Guardado:", destino, flush=True)
 
 
-def publicar(origem, destino, nome_modelo):
-	"""Atualiza os ficheiros que as cenas de condução usam, mantendo o arquivo da execução."""
-	Path(destino).parent.mkdir(parents=True, exist_ok=True)
-	for ext in extensoes(nome_modelo):
-		shutil.copyfile(str(origem) + ext, str(destino) + ext + ".tmp")
-		os.replace(str(destino) + ext + ".tmp", str(destino) + ext)
-
-
 def carregar_modelo(nome_modelo, caminho):
 	"""Carrega o ZIP de um modelo para conduzir (CPU, sem ambiente)."""
 	return algoritmo(nome_modelo).load(str(caminho), device="cpu")
@@ -95,6 +86,6 @@ class Politica:
 		else:
 			acao, _ = self.modelo.predict(obs, deterministic=True)
 		acao = np.asarray(acao, dtype=np.float32)
-		if acao.shape != (2,) or not np.isfinite(acao).all() or np.any(np.abs(acao) > 1.00001):
+		if acao.shape != (NUM_ACOES,) or not np.isfinite(acao).all() or np.any(np.abs(acao) > 1.00001):
 			raise ValueError("Ação inválida de " + self.nome)
 		return acao

@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from stable_baselines3 import PPO, SAC
 from sb3_contrib import RecurrentPPO
-from ml.constantes import MODELOS, HIPERPARAMETROS
+from ml.config import MODELOS, HIPERPARAMETROS
 from ml.modelos import REGISTO, Politica, extensoes, guardar, algoritmo
 from ml.treino.treinador import _preparar_ficheiro
 from ml.testes.ambiente_falso import Ambiente
@@ -34,7 +34,6 @@ class Modelos(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             name = str(pathlib.Path(folder) / 'sac')
             guardar(model, 'sac_mlp', name)
-            self.assertFalse(pathlib.Path(name + '.json').exists())
             self.assertTrue(pathlib.Path(name + '.replay.pkl').is_file())
             politica = Politica('sac_mlp', name + '.zip')
             for _ in range(50):

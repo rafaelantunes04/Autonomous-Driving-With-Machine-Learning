@@ -4,10 +4,10 @@ class_name TreinoRL
 ## Não fala com o Python: o Carro expõe estes valores como propriedades simples
 ## (rl_*) e quem treina (ponte_treino.py, via py4godot) lê-as com get().
 
-## A ordem faz parte da interface com o Python (MOTIVOS em ml/ambiente/carro_api.py).
+## A ordem faz parte da interface com o Python (MOTIVOS em ml/config.py).
 enum Motivo { NENHUM, BATIDA, VOLTA, TEMPO }
 
-## Ticks de física por ação. Tem de ser igual a FRAMES_POR_ACAO em constantes.py.
+## Ticks de física por ação. Tem de ser igual a FRAMES_POR_ACAO em config.py.
 const FRAMES_POR_ACAO: int = 4
 const LIMITE_PASSOS: int = 1600
 

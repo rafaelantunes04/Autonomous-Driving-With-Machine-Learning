@@ -1,11 +1,15 @@
 .godot/
 __pycache__/
-*.uid
 addons/
-*.tmp
+*.tmp.zip
+*.tmp.pkl
 .venv/
 .validation/
 experiencias/
 resultados/
 ml/pesos/*.anterior.*
 ml/pesos/*.replay.pkl
+ml/pesos/*.parcial.*
+logs/*
+!logs/.gdignore
+*.uid

@@ -6,41 +6,101 @@ import numpy as np
 import torch
 from stable_baselines3 import PPO, SAC
 from ml.modelos import Politica
-from ml.treino.treinador import treinar, ler_configuracao
+from ml.treino.treinador import COPIAS_A_MANTER, treinar, _criar_modelo, _escolher_dispositivo
+from ml.ambiente.ambiente_interno import TreinoInterrompido
+from ml.config import HIPERPARAMETROS, MODELOS
 from ml.treino.registos_csv import criar_callbacks_csv
 from ml.testes.ambiente_falso import Ambiente
 
 torch.set_num_threads(1)
 
 
-def criar_ppo(env, nome, pasta, seed):
+def criar_ppo(env, nome, pasta, seed, dispositivo="auto"):
     return PPO("MlpPolicy", env, n_steps=8, batch_size=4, n_epochs=1, seed=seed, device="cpu")
 
 
-def criar_sac(env, nome, pasta, seed):
+def criar_sac(env, nome, pasta, seed, dispositivo="auto"):
     return SAC("MlpPolicy", env, policy_kwargs={"net_arch": [32, 32]}, learning_starts=4, buffer_size=100,
                batch_size=4, seed=seed, device="cpu")
 
 
 class Treino(unittest.TestCase):
-    def test_ler_configuracao_usa_as_variaveis_da_ponte(self):
-        env = {"TREINO_MODELO": "sac_mlp", "TREINO_PASSOS": "123", "TREINO_CONTINUAR": "1",
-               "TREINO_SEED": "7", "TREINO_GUARDAR_CADA_EPISODIOS": "5"}
-        with patch.dict(os.environ, env):
-            self.assertEqual(ler_configuracao(), dict(modelo="sac_mlp", passos=123, continuar=True, seed=7, guardar_cada=5))
+    def test_escolher_dispositivo(self):
+        self.assertEqual(_escolher_dispositivo("ppo_mlp"), "cpu")
+        self.assertEqual(_escolher_dispositivo("sac_mlp", "cpu"), "cpu")
+        for disponivel, esperado in ((True, "cuda"), (False, "cpu")):
+            with patch("torch.cuda.is_available", return_value=disponivel):
+                self.assertEqual(_escolher_dispositivo("sac_mlp"), esperado)
+        with self.assertRaises(ValueError):
+            _escolher_dispositivo("ppo_mlp", "tpu")
+
+    def test_criar_modelo_real(self):
+        reduzidos = {n: dict(HIPERPARAMETROS[n], batch_size=4) for n in MODELOS}
+        reduzidos["ppo_mlp"]["n_steps"] = reduzidos["ppo_lstm"]["n_steps"] = 8
+        reduzidos["sac_mlp"].update(buffer_size=100, learning_starts=4)
+        for nome in MODELOS:
+            with self.subTest(modelo=nome), tempfile.TemporaryDirectory() as folder, \
+                    patch.dict(HIPERPARAMETROS, reduzidos):
+                modelo = _criar_modelo(Ambiente(), nome, folder, 3, "cpu")
+                modelo.learn(8)
+                self.assertEqual(modelo.device.type, "cpu")
+                self.assertEqual(modelo.batch_size, 4)
+                self.assertEqual(modelo.tensorboard_log, os.path.join(folder, "logs"))
+                self.assertEqual(modelo.ep_info_buffer[0]["l"], 4)
+                self.assertEqual(modelo.get_env().envs[0].info_keywords, ("seed", "is_success", "motivo"))
+                modelo.get_env().close()
+
+    def test_treino_do_zero_falhado_nao_toca_no_modelo(self):
+        for erro, passo, parciais in ((TreinoInterrompido, 1, 0), (TreinoInterrompido, 3, 1), (RuntimeError, 3, 0)):
+            class Falha(Ambiente):
+                total = 0
+
+                def step(self, action):
+                    self.total += 1
+                    if self.total >= passo:
+                        raise erro()
+                    return super().step(action)
+
+            with self.subTest(erro=erro.__name__, passo=passo), tempfile.TemporaryDirectory() as folder, \
+                    patch("ml.treino.treinador._criar_modelo", side_effect=criar_ppo):
+                pesos = pathlib.Path(folder) / "ml/pesos"
+                config = dict(modelo="ppo_mlp", passos=64, continuar=False, seed=42, guardar_cada=0)
+                treinar(Ambiente(), config, folder)
+                original = (pesos / "ppo_mlp.zip").read_bytes()
+                for _ in range(2):
+                    with self.assertRaises(erro):
+                        treinar(Falha(), config, folder)
+                self.assertEqual((pesos / "ppo_mlp.zip").read_bytes(), original)
+                self.assertEqual(len(list(pesos.glob("*.parcial.*.zip"))), 2 * parciais)
+
+    def test_copias_anteriores_sao_limitadas(self):
+        with tempfile.TemporaryDirectory() as folder, patch("ml.treino.treinador._criar_modelo", side_effect=criar_ppo):
+            pesos = pathlib.Path(folder) / "ml/pesos"
+            config = dict(modelo="ppo_mlp", passos=8, continuar=False, seed=42, guardar_cada=1)
+            for _ in range(COPIAS_A_MANTER + 3):
+                treinar(Ambiente(), config, folder)
+            self.assertEqual(len(list(pesos.glob("ppo_mlp.anterior.*.zip"))), COPIAS_A_MANTER)
+            self.assertEqual(list(pesos.glob("*.parcial.*")), [])
+
+    def test_csv_com_colunas_antigas_e_renomeado(self):
+        with tempfile.TemporaryDirectory() as folder:
+            antigo = pathlib.Path(folder) / "episodios_ppo_mlp.csv"
+            antigo.write_text("execucao,episodio\n,1\n", encoding="utf-8")
+            criar_callbacks_csv("ppo_mlp", folder)[0].csv.fechar()
+            self.assertTrue(antigo.read_text(encoding="utf-8").startswith("episodio,"))
+            self.assertEqual(len(list(pathlib.Path(folder).glob("episodios_ppo_mlp.antigo-*.csv"))), 1)
 
     def test_ppo_grava_em_ml_pesos_e_retoma(self):
         with tempfile.TemporaryDirectory() as folder, patch("ml.treino.treinador._criar_modelo", side_effect=criar_ppo):
             pesos = pathlib.Path(folder) / "ml/pesos"
             config = dict(modelo="ppo_mlp", passos=8, continuar=False, seed=42, guardar_cada=1)
             destino = treinar(Ambiente(), config, folder)
-            self.assertEqual(pathlib.Path(destino), pesos / "ppo_mlp")   # sem pastas por execução
+            self.assertEqual(pathlib.Path(destino), pesos / "ppo_mlp")
             self.assertTrue((pesos / "ppo_mlp.zip").is_file())
             config["continuar"] = True
             treinar(Ambiente(), config, folder)
             model = PPO.load(str(pesos / "ppo_mlp.zip"), device="cpu")
             self.assertEqual(model.num_timesteps, 16)
-            self.assertFalse((pesos / "ppo_mlp.json").exists())
             politica = Politica("ppo_mlp", pesos / "ppo_mlp.zip")
             for obs in np.random.default_rng(7).uniform(-1, 1, (30, 7)).astype(np.float32):
                 np.testing.assert_allclose(politica.prever(obs), model.predict(obs, deterministic=True)[0], atol=1e-6)
@@ -50,9 +110,9 @@ class Treino(unittest.TestCase):
             pesos = pathlib.Path(folder) / "ml/pesos"
             config = dict(modelo="ppo_mlp", passos=8, continuar=False, seed=42, guardar_cada=0)
             treinar(Ambiente(), config, folder)
-            self.assertFalse((pesos / "ppo_mlp.anterior.zip").exists())
+            self.assertEqual(list(pesos.glob("ppo_mlp.anterior.*.zip")), [])
             treinar(Ambiente(), config, folder)
-            self.assertTrue((pesos / "ppo_mlp.anterior.zip").is_file())
+            self.assertEqual(len(list(pesos.glob("ppo_mlp.anterior.*.zip"))), 1)
             self.assertEqual(PPO.load(str(pesos / "ppo_mlp.zip"), device="cpu").num_timesteps, 8)
 
     def test_sac_gestor_de_treino_e_retoma(self):
@@ -62,7 +122,6 @@ class Treino(unittest.TestCase):
             name = str(pathlib.Path(folder) / "ml/pesos/sac_mlp")
             self.assertTrue(pathlib.Path(name + ".zip").is_file())
             self.assertTrue(pathlib.Path(name + ".replay.pkl").is_file())
-            self.assertFalse(pathlib.Path(name + ".json").exists())
             config.update(passos=4, continuar=True)
             treinar(Ambiente(), config, folder)
             restored = SAC.load(name, device="cpu")

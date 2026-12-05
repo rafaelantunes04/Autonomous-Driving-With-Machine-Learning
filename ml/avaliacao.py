@@ -7,12 +7,18 @@ import os
 import shutil
 import statistics
 import time
-from ml.constantes import MODELOS
+from ml.config import LIMITE_PASSOS, MODELOS, SEED_MAXIMA, SEED_RESERVADA, VOLTA, pasta_pesos
 from ml.modelos import Politica
 
 
 # Ficheiros de código identificados por SHA-256 no configuracao.json de cada avaliação.
-FONTES = ("ml/avaliacao.py", "ml/modelos.py", "ml/constantes.py", "ml/treino/treinador.py")
+FONTES = (
+    "ml/avaliacao.py", "ml/modelos.py", "ml/config.py", "ml/treino/treinador.py",
+    "ml/ambiente/ambiente_interno.py", "ml/ambiente/carro_api.py", "ml/controladores/ponte_treino.py",
+    "scripts/rl/treino_rl.gd", "scripts/rl/observacao_rl.gd", "scripts/carro/carro.gd",
+    "scripts/pista/pista.gd", "scripts/pista/geometria_pista.gd", "scripts/pista/gerador_pista.gd",
+    "configuracoes/pistas.json",
+)
 
 
 def sha256(caminho):
@@ -49,7 +55,7 @@ def carregar_seeds(projeto, conjunto):
         raise ValueError("Conjunto deve ser validacao ou teste")
     dados = json.loads((Path(projeto) / "configuracoes/pistas.json").read_text(encoding="utf-8"))
     todas = dados["validacao"] + dados["teste"]
-    if len(set(todas)) != len(todas) or any(type(s) is not int or not 2**30 <= s < 2**31 for s in todas):
+    if len(set(todas)) != len(todas) or any(type(s) is not int or not SEED_RESERVADA <= s < SEED_MAXIMA for s in todas):
         raise ValueError("Seeds reservadas devem ser únicas e estar entre 2**30 e 2**31")
     if not dados[conjunto]:
         raise ValueError("Conjunto de pistas vazio")
@@ -76,12 +82,12 @@ def resumir(linhas):
 
 
 def avaliar(env, projeto, conjunto="validacao", contexto=None, *, seeds=None, nomes=MODELOS, pasta_modelos=None):
-    """Mesma pista e regra para cada modelo: uma volta, colisão ou 1600 passos."""
+    """Mesma pista e regra para cada modelo: uma volta, colisão ou LIMITE_PASSOS passos."""
     projeto = Path(projeto)
     seeds = carregar_seeds(projeto, conjunto) if seeds is None else list(seeds)
     if not seeds or not nomes:
         raise ValueError("Avaliação sem pistas ou modelos")
-    origem = Path(pasta_modelos) if pasta_modelos else projeto / "ml" / "pesos"
+    origem = Path(pasta_modelos) if pasta_modelos else Path(pasta_pesos(projeto))
     fontes = {nome: origem / (nome + ".zip") for nome in nomes}
     for nome, p in fontes.items():
         if nome not in MODELOS or not p.is_file():
@@ -96,7 +102,7 @@ def avaliar(env, projeto, conjunto="validacao", contexto=None, *, seeds=None, no
         politicas[nome] = Politica(nome, copia)
     meta = proveniencia(projeto)
     meta.update({"conjunto": conjunto, "seeds": seeds, "contexto_godot": contexto or {},
-                 "estado": "a_avaliar", "regra": "uma volta ou primeira colisao ou 1600 passos",
+                 "estado": "a_avaliar", "regra": f"uma volta ou primeira colisao ou {LIMITE_PASSOS} passos",
                  "modelos_sha256": {nome: sha256(saida / "modelos" / p.name) for nome, p in fontes.items()}})
     escrever_json(saida / "configuracao.json", meta)
     campos = ["modelo", "seed", "sucesso", "motivo", "batidas", "passos", "progresso_fracao",
@@ -119,9 +125,9 @@ def avaliar(env, projeto, conjunto="validacao", contexto=None, *, seeds=None, no
                         passos += 1
                         if terminado or truncado:
                             break
-                        if passos >= 1600:
+                        if passos >= LIMITE_PASSOS:
                             raise RuntimeError("Ambiente ultrapassou o limite de avaliação sem terminar")
-                    sucesso = info["motivo"] == "volta"
+                    sucesso = info["motivo"] == VOLTA
                     linha = dict(modelo=nome, seed=seed, sucesso=sucesso, motivo=info["motivo"],
                         batidas=int(info["batidas"]), passos=passos, progresso_fracao=info["progresso_fracao"],
                         recompensa=recompensa, tempo_simulado_s=info["tempo_simulado_s"],

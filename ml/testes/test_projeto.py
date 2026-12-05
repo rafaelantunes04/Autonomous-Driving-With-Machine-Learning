@@ -5,7 +5,7 @@ sys.path.insert(0, str(ROOT))
 
 class Projeto(unittest.TestCase):
     def test_estrutura_ml_e_referencias_godot(self):
-        from ml.constantes import pasta_do_projeto, pasta_pesos
+        from ml.config import pasta_do_projeto, pasta_pesos
         self.assertEqual(pathlib.Path(pasta_do_projeto()), ROOT)
         self.assertEqual(pathlib.Path(pasta_pesos()), ROOT / "ml/pesos")
         self.assertTrue((ROOT / "ml/treino/treinador.py").is_file())
@@ -34,6 +34,21 @@ class Projeto(unittest.TestCase):
 
     def test_logs_na_raiz_ignorados_pelo_godot(self):
         self.assertTrue((ROOT / "logs/.gdignore").is_file())
+
+    def test_constantes_iguais_ao_godot(self):
+        from ml.config import FRAMES_POR_ACAO, LIMITE_PASSOS, MOTIVOS, NUM_OBSERVACOES
+        gd = (ROOT / "scripts/rl/treino_rl.gd").read_text(encoding="utf-8")
+        for nome, valor in (("FRAMES_POR_ACAO", FRAMES_POR_ACAO), ("LIMITE_PASSOS", LIMITE_PASSOS)):
+            self.assertEqual(int(re.search(r"const %s: int = (\d+)" % nome, gd).group(1)), valor)
+        obs = (ROOT / "scripts/rl/observacao_rl.gd").read_text(encoding="utf-8")
+        self.assertEqual(int(re.search(r"const TAMANHO: int = (\d+)", obs).group(1)), NUM_OBSERVACOES)
+        nomes = [n.strip().lower() for n in re.search(r"enum Motivo \{([^}]*)\}", gd).group(1).split(",")]
+        self.assertEqual(("",) + tuple(nomes[1:]), MOTIVOS)
+
+    def test_fontes_da_avaliacao_existem(self):
+        from ml.avaliacao import FONTES
+        for rel in FONTES:
+            self.assertTrue((ROOT / rel).is_file(), rel)
 
     def test_cenas_explicitas(self):
         for nome, algoritmo in (("ppo", "ppo_mlp"), ("sac", "sac_mlp"), ("ppo_lstm", "ppo_lstm")):

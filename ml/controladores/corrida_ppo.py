@@ -3,11 +3,10 @@ Condução PPO+MLP determinística, com o modelo ZIP carregado pelo stable-basel
 """
 
 import os
-import numpy as np
 
 from ml.ambiente.carro_api import CarroAPI
-from ml.constantes import FRAMES_POR_ACAO, PPO_MLP, ficheiro_pesos
-from ml.modelos import carregar_modelo
+from ml.config import FRAMES_POR_ACAO, PPO_MLP, ficheiro_pesos
+from ml.modelos import Politica
 
 from py4godot.classes import gdclass
 from py4godot.classes.Node import Node
@@ -27,7 +26,7 @@ class corrida_ppo(Node):
 			print("[%s] não encontrei %s. Treina primeiro (cena treino_ppo.tscn)" % (PPO_MLP, caminho), flush=True)
 			return
 
-		self.modelo = carregar_modelo(PPO_MLP, caminho)
+		self.modelo = Politica(PPO_MLP, caminho)
 		print("[%s] Modelo carregado: %s" % (PPO_MLP, caminho), flush=True)
 
 	def _physics_process(self, _delta: float) -> None:
@@ -39,13 +38,10 @@ class corrida_ppo(Node):
 			self.episodio = episodio
 			self.frames = 0
 			self.acao = [0.0, 0.0]
+			self.modelo.reiniciar()
 
 		if self.frames % FRAMES_POR_ACAO == 0:
-			s = self.carro.sensores
-			observacao = [self.carro.velocidade, self.carro.angulo_rodas,
-				s["esquerda_2"], s["esquerda"], s["frente"], s["direita"], s["direita_2"]]
-			acao, _ = self.modelo.predict(np.asarray(observacao, dtype=np.float32), deterministic=True)
-			self.acao = np.asarray(acao).reshape(2).tolist()
+			self.acao = self.modelo.prever(self.carro.observacao()).tolist()
 
 		self.frames += 1
 		self.carro.comando(*self.acao)

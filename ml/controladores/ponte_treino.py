@@ -1,5 +1,4 @@
 """Ponte entre o Godot e o treino/avaliação dos modelos (corre como nó filho do carro)."""
-import os
 import enum
 import queue
 import threading
@@ -7,7 +6,7 @@ import traceback
 from py4godot.classes import gdclass
 from py4godot.classes.Node import Node
 from ml.ambiente.carro_api import CarroTreinoAPI
-from ml.constantes import FRAMES_POR_ACAO, pasta_do_projeto
+from ml.config import FRAMES_POR_ACAO, pasta_do_projeto
 
 class Estado(enum.Enum):
 	ESPERA = 0     # à espera de um comando do SB3
@@ -44,18 +43,14 @@ class ponte_treino(Node):
 		config = None
 		if not avaliacao:
 			# As opções de treino só existem nas cenas de treino (scripts/corrida/corrida.gd).
-			from ml.treino.treinador import ler_configuracao
-			for variavel, propriedade in (
-				("TREINO_MODELO", "modelo_treino"),
-				("TREINO_PASSOS", "treino_passos"),
-				("TREINO_SEED", "treino_seed"),
-				("TREINO_GUARDAR_CADA_EPISODIOS", "treino_guardar_cada"),
-				("TREINO_DISPOSITIVO", "treino_dispositivo"),
-			):
-				os.environ[variavel] = str(corrida.get(propriedade))
-			os.environ["TREINO_CONTINUAR"] = "1" if corrida.get("treino_continuar") else "0"
-			config = ler_configuracao()
-			config["contexto_godot"] = contexto
+			config = {
+				"modelo": str(corrida.get("modelo_treino")),
+				"passos": int(corrida.get("treino_passos")),
+				"continuar": bool(corrida.get("treino_continuar")),
+				"seed": int(corrida.get("treino_seed")),
+				"guardar_cada": int(corrida.get("treino_guardar_cada")),
+				"dispositivo": str(corrida.get("treino_dispositivo")),
+			}
 		env = AmbienteInterno(self.q_cmd, self.q_res, self.parar, avaliacao=avaliacao)
 
 		def correr():

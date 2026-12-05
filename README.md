@@ -19,7 +19,7 @@ Abre `project.godot`. No painel de ficheiros abre a cena pretendida e usa **F6**
 
 ## Instalação
 
-O ambiente local verificado está descrito em `docs/ambiente_local.json`: Godot 4.7.2, py4godot identificado localmente como 4.7-alpha-21 e Python embutido 3.14.4. Compatibilidade do addon e engine deve ser mantida. O instalador ainda permite `--url` para escolher o ZIP; o endereço `latest` não garante a mesma release no futuro.
+Ambiente local verificado: Godot 4.7.2, py4godot identificado localmente como 4.7-alpha-21 e Python embutido 3.14.4. Compatibilidade do addon e engine deve ser mantida. O instalador ainda permite `--url` para escolher o ZIP; o endereço `latest` não garante a mesma release no futuro.
 
 Na raiz do projeto, em PowerShell (uma linha por comando):
 
@@ -51,7 +51,7 @@ Verificação:
 & ".\addons\py4godot\cpython-3.14.4-windows64\python\python.exe" -s -m pip check
 ```
 
-O requirements principal fixa as versões observadas e não força cu126. `requirements-cu130.txt` especifica a distribuição usada na RTX 5070 Ti local. CPU/CUDA e o controlador NVIDIA têm de ser adequados ao computador; não reinstalar a cada pull. O parâmetro `-s` evita misturar bibliotecas do utilizador com as do addon.
+O requirements principal fixa as versões observadas e não força cu126. A distribuição CUDA 13.0 é a usada na RTX 5070 Ti local. CPU/CUDA e o controlador NVIDIA têm de ser adequados ao computador; não reinstalar a cada pull. O parâmetro `-s` evita misturar bibliotecas do utilizador com as do addon.
 
 ## Treinar e continuar
 
@@ -59,18 +59,17 @@ Seleciona o nó `Corrida` na cena de treino. Define passos, seed, dispositivo, v
 
 No primeiro treino deixa **Treino continuar desativado**. Para continuar, ativa-o: o número de passos é adicional. PPO pode ultrapassar ligeiramente o pedido para terminar o bloco de recolha. SAC começa as atualizações depois de 1000 passos. PPO/LSTM alternam recolha e atualizações, podendo haver pausas visíveis.
 
-Cada arranque cria `experiencias/<algoritmo>/<data-id>/` com:
+O treino grava diretamente em `ml/pesos/`, a pasta usada pelas cenas de condução:
 
-- `configuracao.json`: opções, versões, hashes do código, contexto da pista, estado e duração real.
-- `logs/episodios.csv`: episódios e seeds, sem substituir execuções anteriores.
-- `logs/tensorboard/`: curvas de aprendizagem quando TensorBoard está instalado.
-- `modelos/`: checkpoints e atores dessa execução.
+- PPO e LSTM: `<modelo>.zip`. SAC: `sac_mlp.zip` e `sac_mlp.replay.pkl`.
+- Um treino do zero, quando já existe um modelo, grava em `<modelo>.parcial.<data>`. O modelo só é substituído se o treino chegar ao fim, ficando antes uma cópia `<modelo>.anterior.<data>`.
+- Se fechares o jogo a meio de um treino do zero, o modelo anterior não muda. Para aproveitar o parcial, copia-o para o nome do modelo (no SAC, o ZIP e o replay).
+- Ao continuar um treino, as gravações substituem o próprio modelo. Num erro inesperado não há gravação final, mas mantêm-se as gravações periódicas já feitas.
+- São mantidas as 5 cópias `.anterior` e as 5 `.parcial` mais recentes de cada modelo.
 
-A pasta `ml/pesos/` contém a versão mais recente publicada pelo treino, usada pelas cenas de condução. A execução arquivada mantém os seus próprios ficheiros. As gravações periódicas substituem o checkpoint mais recente dentro da mesma execução; não existe ainda seleção automática de "melhor modelo".
+Registos em `logs/`: `episodios_<modelo>.csv` e `treino_<modelo>.csv` (cada execução acrescenta linhas), mais as curvas do TensorBoard quando está instalado.
 
-PPO: ZIP completo + JSON do ator/crítico. SAC: ZIP + replay.pkl + JSON do ator. LSTM: ZIP. Um PPO antigo só em JSON permite recuperar pesos, mas não o otimizador nem o contador. Retomar qualquer modelo inicia um novo episódio; não reproduz exatamente a posição, o RNG e a sequência da execução interrompida. Carregar apenas checkpoints/replays de origem conhecida.
-
-Para manter uma versão escolhida na demonstração, copia os ficheiros correspondentes de uma execução para `ml/pesos/`, com o treino parado. Os três ficheiros SAC devem pertencer ao mesmo checkpoint. Uma interrupção abrupta pode deixar esse conjunto incompleto; não há transação atómica entre ficheiros.
+Retomar qualquer modelo inicia um novo episódio; não reproduz exatamente a posição, o RNG e a sequência da execução interrompida. Carregar apenas checkpoints/replays de origem conhecida. Os dois ficheiros do SAC devem pertencer à mesma gravação; não há transação atómica entre eles.
 
 ## Avaliar para o relatório
 
@@ -80,20 +79,19 @@ Ver `docs/avaliacao.md`. A cena `avaliacao.tscn` abre por omissão o conjunto **
 
 - `scripts/carro`, `scripts/pista`, `scripts/corrida`, `scripts/ui`: simulação e visualização.
 - `scripts/rl`: observações, recompensa e regras dos episódios.
-- `ml/controladores/treino_ppo.py`: ponte comum Godot/Python; nome mantido por compatibilidade.
-- `ml/treino/`: gestão do treino, registos CSV e arquivo das execuções.
-- `ml/modelos/`: exportação, gravação e inferência dos modelos.
+- `ml/controladores/ponte_treino.py`: ponte comum Godot/Python para treino e avaliação.
+- `ml/treino/`: gestão do treino e registos CSV.
+- `ml/modelos.py`: gravação, carregamento e inferência dos modelos.
 - `ml/pesos/`: modelos escolhidos para condução e retoma.
-- `ml/logs/`: registos históricos; novos registos ficam em cada experiência.
+- `logs/`: CSVs e TensorBoard do treino.
+- `ml/config.py`: configuração partilhada (modelos, hiperparâmetros, limites, seeds e pastas).
 - `ml/ambiente/`: comunicação com o simulador.
 - `ml/controladores/corrida_*.py`: controladores de demonstração.
-- `ml/avaliacao/`, `configuracoes/pistas.json`: avaliação e pistas reservadas.
+- `ml/avaliacao.py`, `configuracoes/pistas.json`: avaliação e pistas reservadas.
 - `docs/Projeto Redes.pdf`: proposta original.
-- `ml/testes/`: testes de retoma, exportação, memória e avaliação.
+- `ml/testes/`: testes de treino, retoma, memória e avaliação.
 
-O código Python pertence ao pacote `ml`. Os controladores carregados pelo Godot preparam o caminho da raiz para importar esse pacote, mesmo quando o editor é aberto fora da pasta do projeto. `addons`, `.godot` e `__pycache__` não pertencem ao Git. `experiencias` e `resultados` também ficam fora do Git por omissão: preservar cópias externas e publicar explicitamente os artefactos selecionados. ZIP e JSON de `ml/pesos` podem ser versionados se forem modelos escolhidos; o replay é ignorado pelo tamanho. O código de uma branch não leva automaticamente todos os modelos locais para os colegas.
-
-Os dados anteriores à reorganização foram copiados para `experiencias/legado_<data>/`. Os registos antigos foram transferidos para `ml/logs/` e os modelos para `ml/pesos/`, sem alterar os seus conteúdos. `.validation/` contém testes técnicos, não resultados finais. Nenhum stash foi removido.
+O código Python pertence ao pacote `ml`. Os controladores carregados pelo Godot preparam o caminho da raiz para importar esse pacote, mesmo quando o editor é aberto fora da pasta do projeto. `addons`, `.godot` e `__pycache__` não pertencem ao Git. `logs` e `resultados` também ficam fora do Git por omissão: preservar cópias externas e publicar explicitamente os artefactos selecionados. Os ZIP de `ml/pesos` podem ser versionados se forem modelos escolhidos; o replay é ignorado pelo tamanho. O código de uma branch não leva automaticamente todos os modelos locais para os colegas.
 
 ## Testes
 
@@ -105,4 +103,3 @@ Usar o Python embutido, sem depender de `.validation/deps`:
 
 Ainda é necessário avaliar várias seeds de treino (por exemplo 42, 43 e 44), guardar cada execução e reportar variabilidade. Os testes técnicos não demonstram que o agente conduz bem.
 
-A estrutura aproveita os commits `368809f` e `5495ead` do grupo. O CSV simples por episódio introduzido pelo colega é mantido, agora separado por execução para não perder históricos. O SAC que veio da branch também foi preservado em `experiencias/integracao_colega/`; o modelo local continua selecionado em `ml/pesos/`.

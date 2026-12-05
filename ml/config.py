@@ -1,4 +1,4 @@
-"""Valores partilhados entre o treino, a condução e o Godot.
+"""Configuração partilhada entre o treino, a condução, a avaliação e o Godot.
 
 Alguns têm de ser iguais aos do GDScript (indicados em cada comentário).
 """
@@ -9,6 +9,24 @@ import os
 # Tem de ser igual a TreinoRL.FRAMES_POR_ACAO (scripts/rl/treino_rl.gd).
 FRAMES_POR_ACAO = 4
 
+# Passos máximos de um episódio.
+# Tem de ser igual a TreinoRL.LIMITE_PASSOS (scripts/rl/treino_rl.gd).
+LIMITE_PASSOS = 1600
+
+# Interface com o modelo: observações (ObservacaoRL.TAMANHO) e ações (acelerador e direção).
+NUM_OBSERVACOES = 7
+NUM_ACOES = 2
+
+# Como acaba um episódio. A ordem tem de seguir o enum TreinoRL.Motivo.
+BATIDA = "batida"
+VOLTA = "volta"
+TEMPO = "tempo"
+MOTIVOS = ("", BATIDA, VOLTA, TEMPO)
+
+# Seeds das pistas: o treino usa [0, SEED_RESERVADA); a avaliação [SEED_RESERVADA, SEED_MAXIMA).
+SEED_RESERVADA = 2**30
+SEED_MAXIMA = 2**31
+
 # Nomes dos 3 modelos. São também os nomes dos ficheiros em ml/pesos/.
 PPO_MLP = "ppo_mlp"
 SAC_MLP = "sac_mlp"
@@ -16,11 +34,16 @@ PPO_LSTM = "ppo_lstm"
 MODELOS = (PPO_MLP, SAC_MLP, PPO_LSTM)
 
 # Hiperparâmetros: definições escolhidas antes do treino (não são aprendidas).
-# Cada modelo tem o seu dicionário completo; vão diretamente para o construtor do SB3.
+# Vão diretamente para o construtor do SB3; o que não está aqui usa o valor por omissão do SB3.
 HIPERPARAMETROS = {
     PPO_MLP: {
         "n_steps": 1024,          # passos recolhidos antes de cada ronda de atualização
         "batch_size": 64,
+        "learning_rate": 3e-4,
+        "n_epochs": 10,           # vezes que os mesmos dados são reutilizados
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "clip_range": 0.2,
     },
     SAC_MLP: {
         "learning_starts": 1000,  # passos aleatórios antes de começar a aprender
@@ -71,6 +94,11 @@ def pasta_pesos(projeto=None):
     """Onde ficam os modelos treinados: <projeto>/ml/pesos (sem projeto, a ml/ deste código)."""
     raiz = os.path.join(projeto, "ml") if projeto else pasta_ml()
     return os.path.join(raiz, "pesos")
+
+
+def pasta_logs(projeto):
+    """CSVs e TensorBoard do treino: <projeto>/logs."""
+    return os.path.join(projeto, "logs")
 
 
 def ficheiro_pesos(nome, projeto=None):

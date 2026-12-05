@@ -1,6 +1,6 @@
 # Protocolo de avaliação
 
-Executa `cenas/avaliacao.tscn` com F6. A cena usa a mesma ponte de ações do treino, um carro e um modelo de cada vez. As pistas são recriadas com a mesma seed para PPO, SAC e PPO-LSTM. A política é determinística; a memória da LSTM é reiniciada em cada pista. São lidos PPO/SAC JSON e LSTM ZIP da pasta `ml/pesos/`. A avaliação copia os modelos para a pasta de resultados antes de os usar, evitando que um treino concorrente altere uma política durante a medição.
+Executa `cenas/avaliacao.tscn` com F6. A cena usa a mesma ponte de ações do treino, um carro e um modelo de cada vez. As pistas são recriadas com a mesma seed para PPO, SAC e PPO-LSTM. A política é determinística; a memória da LSTM é reiniciada em cada pista. São lidos os ZIP dos três modelos da pasta `ml/pesos/`. A avaliação copia os modelos para a pasta de resultados antes de os usar, evitando que um treino concorrente altere uma política durante a medição.
 
 ## Conjuntos
 
@@ -27,6 +27,8 @@ Falhas não recebem tempo de conclusão zero: o campo fica vazio e a média dos 
 
 Precisão de trajetória ainda não tem métrica definida. Não chamamos "precisão" ao progresso. Para estudá-la será preciso definir, por exemplo, erro lateral médio, e decidir se centragem é de facto desejável para o objetivo de rapidez. Não há ainda gráficos automáticos nem intervalos de confiança entre treinos.
 
+Para gravar os resultados noutra pasta, define a variável de ambiente `AVALIACAO_PASTA_SAIDA` (por omissão, `resultados/`).
+
 ## Integridade
 
-Os JSON/ZIP antigos não contêm necessariamente a mesma origem. A avaliação identifica o ficheiro efetivamente usado, mas não reconstrói informação perdida. Os registos históricos foram arquivados, não completados artificialmente. Os checkpoints futuros têm configuração por execução. O gerador tenta até 300 variantes e pode avisar se não encontrar uma pista válida; essas ocorrências devem ser tratadas antes de aceitar um resultado final.
+A avaliação identifica por SHA-256 os modelos e o código efetivamente usados. O gerador tenta até 300 variantes e pode avisar se não encontrar uma pista válida; essas ocorrências devem ser tratadas antes de aceitar um resultado final.

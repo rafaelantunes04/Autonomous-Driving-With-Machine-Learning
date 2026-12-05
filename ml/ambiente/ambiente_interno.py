@@ -11,6 +11,8 @@ import numpy as np
 import gymnasium as gym
 from gymnasium import spaces
 
+from ml.config import NUM_ACOES, SEED_RESERVADA, TEMPO, VOLTA
+
 
 class TreinoInterrompido(Exception):
 	"""O jogo fechou enquanto o treino esperava por uma resposta."""
@@ -25,7 +27,7 @@ class AmbienteInterno(gym.Env):
 		self.avaliacao = avaliacao
 		# Duas ações: acelerador/travão e direção. O Godot calcula as 7 observações
 		# (velocidade, ângulo das rodas e 5 raycasts, ver scripts/rl/observacao_rl.gd).
-		self.action_space = spaces.Box(-1.0, 1.0, shape=(2,), dtype=np.float32)
+		self.action_space = spaces.Box(-1.0, 1.0, shape=(NUM_ACOES,), dtype=np.float32)
 		self.observation_space = spaces.Box(
 			low=np.array([-1, -1, 0, 0, 0, 0, 0], dtype=np.float32),
 			high=np.array([1, 1, 1, 1, 1, 1, 1], dtype=np.float32),
@@ -44,8 +46,8 @@ class AmbienteInterno(gym.Env):
 
 	def reset(self, *, seed=None, options=None):
 		super().reset(seed=seed)
-		s = int(seed) if seed is not None else int(self.np_random.integers(1, 2**30))
-		if not self.avaliacao and not 0 <= s < 2**30:
+		s = int(seed) if seed is not None else int(self.np_random.integers(1, SEED_RESERVADA))
+		if not self.avaliacao and not 0 <= s < SEED_RESERVADA:
 			raise ValueError("Seed reservada: não pode ser usada no treino")
 		self.seed_episodio = s
 		res = self._pedir("reset", s)
@@ -56,8 +58,8 @@ class AmbienteInterno(gym.Env):
 		acao = np.clip(np.asarray(action, dtype=np.float32), -1, 1).reshape(-1).tolist()
 		res = self._pedir("step", acao)
 		res["seed"] = self.seed_episodio
-		res["is_success"] = res["motivo"] == "volta"
+		res["is_success"] = res["motivo"] == VOLTA
 		obs = np.asarray(res["obs"], dtype=np.float32)
-		truncado = res["terminado"] and res["motivo"] == "tempo"
+		truncado = res["terminado"] and res["motivo"] == TEMPO
 		terminou = res["terminado"] and not truncado
 		return obs, float(res["recompensa"]), bool(terminou), bool(truncado), res
