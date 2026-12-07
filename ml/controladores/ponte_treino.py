@@ -51,6 +51,8 @@ class ponte_treino(Node):
 				"guardar_cada": int(corrida.get("treino_guardar_cada")),
 				"dispositivo": str(corrida.get("treino_dispositivo")),
 			}
+		self.pista = pista
+		self.pista_cena = {k: (int(v) if k == "num_pontos" else v) for k, v in contexto["pista"].items()}
 		env = AmbienteInterno(self.q_cmd, self.q_res, self.parar, avaliacao=avaliacao)
 
 		def correr():
@@ -93,12 +95,13 @@ class ponte_treino(Node):
 			self.carro.sair()
 
 	def _atender_comando(self) -> None:
-		"""Recebe "reset" ou "step" do SB3. O reset responde logo; o step deixa o carro andar."""
+		"""Recebe ("reset", seed, params_pista) ou ("step", ação) do SB3. O reset responde logo; o step deixa o carro andar."""
 		try:
 			cmd = self.q_cmd.get_nowait()
 		except queue.Empty:
 			return
 		if cmd[0] == "reset":
+			self._aplicar_pista(cmd[2])
 			self.carro.reiniciar(cmd[1])
 			self.q_res.put(self.carro.resultado())
 		else:   # "step"
@@ -106,6 +109,19 @@ class ponte_treino(Node):
 			self.carro.congelar(False)
 			self.frames = FRAMES_POR_ACAO
 			self.estado = Estado.CORRENDO
+
+	def _aplicar_pista(self, params: dict) -> None:
+		"""Põe num_pontos / raio_min / raio_max na Pista; o que faltar volta ao valor da cena.
+
+		A reconstrução fica suspensa enquanto se escreve, para a pista ser gerada uma só vez
+		(no reiniciar a seguir) e não uma vez por parâmetro.
+		"""
+		self.pista.set("reconstrucao_suspensa", True)
+		try:
+			for nome in ("num_pontos", "raio_min", "raio_max"):
+				self.pista.set(nome, params.get(nome, self.pista_cena[nome]))
+		finally:
+			self.pista.set("reconstrucao_suspensa", False)
 
 	def _avancar_frames(self) -> None:
 		"""Passados FRAMES_POR_ACAO ticks, congela o carro e devolve o resultado ao SB3."""

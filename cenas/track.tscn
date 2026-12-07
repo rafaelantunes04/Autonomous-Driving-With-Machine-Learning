@@ -10,8 +10,6 @@ script = ExtResource("1_corrida")
 
 [node name="Pista" type="Node2D" parent="." unique_id=1872404368]
 script = ExtResource("6_pista")
-num_pontos = 80
-raio_max = 1000.0
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1824097061]
 script = ExtResource("3_cam")

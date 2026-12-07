@@ -54,6 +54,11 @@ const GRUPO_PATH := &"pista_path"
 		raio_max = valor
 		_pedir_reconstrucao()
 
+## Enquanto for true, mexer em largura, num_pontos, raio_min... não agenda reconstruções.
+## Serve para o treino (ponte_treino.py) mudar vários parâmetros de uma vez e só depois
+## gerar a pista uma única vez: põe true, muda os parâmetros, põe false.
+var reconstrucao_suspensa: bool = false
+
 # Tudo em coordenadas locais da Pista
 var linha_central := PackedVector2Array()
 var borda_esquerda := PackedVector2Array()
@@ -127,6 +132,9 @@ func _linha_central_de(fonte: Path2D) -> PackedVector2Array:
 	for ponto in GeometriaPista.amostrar(fonte.curve):
 		linha.append(to_local(fonte.to_global(ponto)))
 
+	# Curvas mais apertadas do que a largura permite fazem a borda interior dobrar-se.
+	linha = GeometriaPista.relaxar_curvatura(linha, largura)
+
 	if _modo_manual:
 		for problema in GeometriaPista.problemas(linha, largura):
 			push_warning("Path2D '%s': %s" % [fonte.name, problema])
@@ -169,7 +177,7 @@ func _ligar_curva(curva: Curve2D) -> void:
 
 ## Junta vários pedidos seguidos (ex.: arrastar um ponto) numa só reconstrução.
 func _pedir_reconstrucao() -> void:
-	if not is_node_ready() or _reconstrucao_pendente:
+	if not is_node_ready() or _reconstrucao_pendente or reconstrucao_suspensa:
 		return
 	_reconstrucao_pendente = true
 	_reconstruir_adiado.call_deferred()

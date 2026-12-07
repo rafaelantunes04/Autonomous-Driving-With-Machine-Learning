@@ -14,6 +14,10 @@ const PASSO_CURVATURA := 3            # raio de curvatura medido entre pontos i-
 const MARGEM_PROXIMIDADE := 20.0      # px acima da largura, entre troços distantes
 const FRACAO_CANTO := 0.5             # cantos de uma poligonal: corte máx. como fração do troço mais curto
 const CORTE_CANTO_MAX := 200.0        # px, corte máx. de cada canto (retas longas ficam retas)
+const RELAX_MARGEM := 1.0             # px acima do limiar de `problemas` (raio mínimo)
+const RELAX_ALFA := 0.5               # força do alisamento por iteração (0-1)
+const RELAX_DILATACAO := 6            # pontos de cada lado da curva apertada que também são alisados
+const RELAX_MAX_ITER := 400
 
 
 ## Fecha a curva se o último ponto não coincidir com o primeiro. Não altera a original.
@@ -169,6 +173,81 @@ static func raio_minimo(linha: PackedVector2Array) -> float:
 		if dobro_area > 0.0001:
 			min_r = minf(min_r, a.distance_to(b) * b.distance_to(c) * a.distance_to(c) / (2.0 * dobro_area))
 	return min_r
+
+
+## Raio de curvatura em cada ponto da linha (circunferência por i-k, i, i+k). Reto = INF.
+static func raios_curvatura(linha: PackedVector2Array) -> PackedFloat32Array:
+	var n := linha.size()
+	var raios := PackedFloat32Array()
+	raios.resize(n)
+	for i in n:
+		var a := linha[(i - PASSO_CURVATURA + n) % n]
+		var b := linha[i]
+		var c := linha[(i + PASSO_CURVATURA) % n]
+		var dobro_area := absf((b - a).cross(c - a))
+		if dobro_area > 0.0001:
+			raios[i] = a.distance_to(b) * b.distance_to(c) * a.distance_to(c) / (2.0 * dobro_area)
+		else:
+			raios[i] = INF
+	return raios
+
+
+## Alisa a linha central SÓ onde o raio de curvatura é menor que o necessário para a largura
+## (metade da largura + MARGEM_CURVA). Nesses pontos a borda interior dobra-se sobre si própria
+## (os «triângulos» e picos nas curvas apertadas) e as paredes de colisão cruzam-se.
+## Uma linha que já cumpre o raio mínimo sai igual. Devolve sempre o mesmo nº de pontos,
+## igualmente espaçados. A forma geral mantém-se (desvio típico de 20-50 px nas curvas corrigidas).
+static func relaxar_curvatura(linha: PackedVector2Array, largura: float) -> PackedVector2Array:
+	var n := linha.size()
+	if n < 8:
+		return linha
+	var alvo := largura * 0.5 + MARGEM_CURVA + RELAX_MARGEM
+	var atual := linha
+	for _iteracao in RELAX_MAX_ITER:
+		var raios := raios_curvatura(atual)
+		var peso := PackedFloat32Array()
+		peso.resize(n)
+		var ha_problema := false
+		for i in n:
+			if raios[i] >= alvo:
+				continue
+			ha_problema = true
+			for d in range(-RELAX_DILATACAO, RELAX_DILATACAO + 1):
+				var j := (i + d + n) % n
+				peso[j] = maxf(peso[j], 1.0 - absf(d) / float(RELAX_DILATACAO + 1))
+		if not ha_problema:
+			return atual
+		var seguinte := PackedVector2Array()
+		seguinte.resize(n)
+		for i in n:
+			var media := (atual[(i - 1 + n) % n] + atual[(i + 1) % n]) * 0.5
+			seguinte[i] = atual[i] + (media - atual[i]) * (RELAX_ALFA * peso[i])
+		atual = _reamostrar_fechada(seguinte)
+	return atual
+
+
+## Mesmos n pontos, mas igualmente espaçados ao longo da linha fechada.
+static func _reamostrar_fechada(linha: PackedVector2Array) -> PackedVector2Array:
+	var n := linha.size()
+	var acumulado := PackedFloat64Array()
+	acumulado.resize(n + 1)
+	var total := 0.0
+	for i in n:
+		acumulado[i] = total
+		total += linha[i].distance_to(linha[(i + 1) % n])
+	acumulado[n] = total
+	var passo := total / n
+	var saida := PackedVector2Array()
+	saida.resize(n)
+	var seg := 0
+	for k in n:
+		var s := passo * k
+		while seg < n - 1 and acumulado[seg + 1] < s:
+			seg += 1
+		var comp := acumulado[seg + 1] - acumulado[seg]
+		var t := 0.0 if comp < 0.0001 else (s - acumulado[seg]) / comp
+		saida[k] = linha[seg].lerp(linha[(seg + 1) % n], clampf(t, 0.0, 1.0))
+	return saida
 
 
 ## Menor distância entre dois troços da pista que estão longe um do outro ao longo
