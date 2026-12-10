@@ -12,6 +12,21 @@ FRAMES_POR_ACAO = 4
 # Passos máximos de um episódio.
 # Tem de ser igual a TreinoRL.LIMITE_PASSOS (scripts/rl/treino_rl.gd).
 LIMITE_PASSOS = 1600
+LIMITE_PASSOS_TOTAL = 4800
+
+# Currículo de dificuldade
+NIVEIS_PISTA = {
+    1: {"num_pontos": 12, "raio_min": 300.0, "raio_max": 600.0},
+    2: {"num_pontos": 14, "raio_min": 240.0, "raio_max": 600.0},
+    3: {"num_pontos": 16, "raio_min": 160.0, "raio_max": 600.0},
+    4: {"num_pontos": 18, "raio_min": 120.0, "raio_max": 600.0},
+}
+
+JANELA_CURRICULO = 50
+PROB_NIVEL_ATUAL = 0.85
+LIMIAR_SUBIR_NIVEL = 0.75
+LIMIAR_DESCER_NIVEL = 0.20
+PASSOS_FINE_TUNING = 50_000
 
 # Interface com o modelo: observações (ObservacaoRL.TAMANHO) e ações (acelerador e direção).
 NUM_OBSERVACOES = 7

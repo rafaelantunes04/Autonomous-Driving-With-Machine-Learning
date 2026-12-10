@@ -9,7 +9,9 @@ enum Motivo { NENHUM, BATIDA, VOLTA, TEMPO }
 
 ## Ticks de física por ação. Tem de ser igual a FRAMES_POR_ACAO em config.py.
 const FRAMES_POR_ACAO: int = 4
-const LIMITE_PASSOS: int = 1600
+const LIMITE_PASSOS_LENTO: int = 1600
+const LIMITE_PASSOS_TOTAL: int = 4800   # 3 * 1600
+const VELOCIDADE_MINIMA_KMH: float = 30.0
 
 # Recompensa
 const PESO_PROGRESSO: float = 1.0 / 25.0   # por px avançado ao longo da pista
@@ -24,6 +26,7 @@ var motivo: int = Motivo.NENHUM
 var progresso_total: float = 0.0
 var batidas: int = 0
 var passos: int = 0
+var passos_lento: int = 0
 
 var _carro: Carro
 var _corrida: Corrida
@@ -42,6 +45,18 @@ func _ao_colidir(_colisor: Node, _velocidade_kmh: float) -> void:
 	batidas += 1
 
 
+## Nova pista com parâmetros de dificuldade e carro na partida.
+func reiniciar_com_nivel(seed_: int, num_pontos: int, raio_min: float, raio_max: float) -> void:
+	var pista := _corrida.get_node_or_null("Pista") as Pista
+	if pista != null:
+		pista.reconstrucao_suspensa = true
+		pista.num_pontos = num_pontos
+		pista.raio_min = raio_min
+		pista.raio_max = raio_max
+		pista.reconstrucao_suspensa = false
+	reiniciar(seed_)
+
+
 ## Nova pista e carro na partida, parado (a física fica congelada até ao 1.º passo).
 func reiniciar(seed_: int) -> void:
 	_corrida.gerar_pista(seed_)
@@ -49,6 +64,7 @@ func reiniciar(seed_: int) -> void:
 	_obs.invalidar()
 	_carro.invalidar_observacao()
 	passos = 0
+	passos_lento = 0
 	batidas = 0
 	progresso_total = 0.0
 	recompensa = 0.0
@@ -66,6 +82,11 @@ func avaliar() -> void:
 		recompensa = 0.0
 		return
 
+	if _carro.velocidade_kmh < VELOCIDADE_MINIMA_KMH:
+		passos_lento += 1
+	else:
+		passos_lento = 0
+
 	var comprimento := _obs.comprimento_pista()
 	var avanco := _avanco_desde_ultimo_passo(comprimento)
 	progresso_total += avanco
@@ -74,8 +95,6 @@ func avaliar() -> void:
 	var v_frente: float = clampf(
 		_carro.velocity.dot(_carro.transform.x) / maxf(_carro.velocidade_max, 1.0), 0.0, 1.0)
 
-	# Recompensa: avançar na pista + um pouco de velocidade. Não há termo de centragem:
-	# a rede aprende a evitar paredes só pela penalização da batida.
 	recompensa = avanco * PESO_PROGRESSO + PESO_VELOCIDADE * v_frente
 
 	if batidas > 0:
@@ -84,8 +103,9 @@ func avaliar() -> void:
 	elif progresso_total >= comprimento:
 		recompensa += BONUS_VOLTA
 		motivo = Motivo.VOLTA
-	elif passos >= LIMITE_PASSOS:
+	elif passos_lento >= LIMITE_PASSOS_LENTO or passos >= LIMITE_PASSOS_TOTAL:
 		motivo = Motivo.TEMPO
+
 	terminado = motivo != Motivo.NENHUM
 	if terminado:
 		_carro.aplicar_comandos(0.0, 0.0)

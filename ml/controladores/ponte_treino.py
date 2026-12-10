@@ -101,8 +101,9 @@ class ponte_treino(Node):
 		except queue.Empty:
 			return
 		if cmd[0] == "reset":
-			self._aplicar_pista(cmd[2])
-			self.carro.reiniciar(cmd[1])
+			params = dict(self.pista_cena)
+			params.update(cmd[2])
+			self.carro.reiniciar(cmd[1], params)
 			self.q_res.put(self.carro.resultado())
 		else:   # "step"
 			self.carro.comando(cmd[1][0], cmd[1][1])

@@ -100,8 +100,12 @@ class CarroAPI:
 class CarroTreinoAPI(CarroAPI):
 	"""CarroAPI com os comandos e resultados do treino."""
 
-	def reiniciar(self, seed):
+	def reiniciar(self, seed, params_pista=None):
 		"""Pista nova e carro na partida, parado e congelado até ao primeiro passo."""
+		p = params_pista or {}
+		self._escrever("rl_num_pontos", int(p.get("num_pontos", 12)))
+		self._escrever("rl_raio_min", float(p.get("raio_min", 300.0)))
+		self._escrever("rl_raio_max", float(p.get("raio_max", 600.0)))
 		self._escrever("rl_reset", int(seed))
 
 	def congelar(self, congelado):

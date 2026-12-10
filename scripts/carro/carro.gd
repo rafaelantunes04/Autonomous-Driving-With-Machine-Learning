@@ -149,12 +149,15 @@ func _treino() -> TreinoRL:
 			_treino_rl = TreinoRL.new(self, get_parent() as Corrida, helper)
 	return _treino_rl
 
+var rl_num_pontos: int = 12
+var rl_raio_min: float = 300.0
+var rl_raio_max: float = 600.0
 
 var rl_reset: int = 0:                 ## escrever uma seed = nova pista + recomeçar o episódio
 	set(seed_):
 		var t := _treino()
 		if t != null:
-			t.reiniciar(seed_)
+			t.reiniciar_com_nivel(seed_, rl_num_pontos, rl_raio_min, rl_raio_max)
 var rl_avaliar: bool = false:          ## escrever true = fechar o passo (calcula recompensa/fim)
 	set(_v):
 		var t := _treino()
