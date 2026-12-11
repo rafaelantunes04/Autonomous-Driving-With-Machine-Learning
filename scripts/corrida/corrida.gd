@@ -96,7 +96,9 @@ func _ready() -> void:
 		# Cada linha cria um carro na pista. Para um carro não aparecer, comenta a sua linha.
 		Carro.instanciate(Color.YELLOW, load("res://scripts/carro/controlador_teclado.gd"), "Manual")
 		Carro.instanciate(Color(0.20, 0.83, 0.49), load("res://ml/controladores/corrida_ppo.py"), "PPO")
+		Carro.instanciate(Color(0.10, 0.55, 0.30), load("res://ml/controladores/corrida_ppo_ft.py"), "PPO (Fine-Tuned)")
 		Carro.instanciate(Color.CYAN, load("res://ml/controladores/corrida_sac.py"), "SAC")
+		Carro.instanciate(Color(0.0, 0.55, 0.85), load("res://ml/controladores/corrida_sac_ft.py"), "SAC (Fine-Tuned)")
 		Carro.instanciate(Color.MAGENTA, load("res://ml/controladores/corrida_ppo_lstm.py"), "PPO-LSTM")
 		Carro.instanciate(Color.ORANGE, load("res://ml/controladores/corrida_ppo_lstm_nomem.py"), "LSTM sem memória")
 

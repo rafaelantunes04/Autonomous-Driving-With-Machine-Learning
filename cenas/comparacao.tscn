@@ -1,22 +1,21 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://etegq7vsvkdg"]
 
-[ext_resource type="Script" path="res://scripts/corrida/corrida.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/pista/pista.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/pista/camara_pista.gd" id="3"]
-[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="4"]
+[ext_resource type="Script" uid="uid://crd50cn1x7b5o" path="res://scripts/corrida/corrida.gd" id="1"]
+[ext_resource type="Script" uid="uid://c5r7wc3pra5ad" path="res://scripts/pista/pista.gd" id="2"]
+[ext_resource type="Script" uid="uid://dsdvidbd7144s" path="res://scripts/pista/camara_pista.gd" id="3"]
+[ext_resource type="PackedScene" uid="uid://cqlk3gh7pocam" path="res://cenas/pista_monaco.tscn" id="3_tuxoi"]
+[ext_resource type="Script" uid="uid://cuikpylu2hptb" path="res://scripts/ui/hud.gd" id="4"]
 
-[node name="Corrida" type="Node2D"]
+[node name="Corrida" type="Node2D" unique_id=27669462]
 script = ExtResource("1")
-modo_treino = false
-modo_avaliacao = false
-colisao_entre_carros = false
-partida_sobreposta = true
 
-[node name="Pista" type="Node2D" parent="."]
+[node name="Pista" type="Node2D" parent="." unique_id=813026201]
 script = ExtResource("2")
 
-[node name="Camera2D" type="Camera2D" parent="."]
+[node name="Path2D" parent="Pista" unique_id=59067303 instance=ExtResource("3_tuxoi")]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=873739062]
 script = ExtResource("3")
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=2114965487]
 script = ExtResource("4")

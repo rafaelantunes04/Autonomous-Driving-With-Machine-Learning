@@ -160,30 +160,27 @@ func _atualizar_linha(i: int) -> void:
 	var carro := _carros[i]
 	var stats := carro.estatisticas
 	var linha := _linhas[i]
-	linha["progresso"].text = "Volta %d/%d  |  Batidas %d" % [mini(stats.voltas + 1, _total_voltas), _total_voltas, stats.batidas]
-	linha["ultima"].text = "Ultima: %s" % EstatisticasCorrida.formatar_tempo(stats.ultima_volta)
-	linha["melhor"].text = "Melhor: %s" % EstatisticasCorrida.formatar_tempo(stats.melhor_volta)
-	linha["velocidade"].text = "Velocidade: %.0f km/h" % carro.velocidade_kmh
+	linha["progresso"].text = "V %d/%d  |  Batidas %d  |  %.0f km/h" % [mini(stats.voltas + 1, _total_voltas), _total_voltas, stats.batidas, carro.velocidade_kmh]
+	linha["tempos"].text = "Ult: %s  |  Mel: %s" % [
+		EstatisticasCorrida.formatar_tempo(stats.ultima_volta),
+		EstatisticasCorrida.formatar_tempo(stats.melhor_volta)
+	]
 
 
-## Ordena o placar por voltas completas (empates mantêm a ordem dos carros).
-## Carros com as mesmas voltas partilham a posição.
+## Ordena o placar em tempo real por voltas + progresso na pista (atualiza a cada ultrapassagem).
 func _ordenar_linhas() -> void:
 	var ordem: Array[int] = []
 	for i in _carros.size():
 		ordem.append(i)
 	ordem.sort_custom(func(a: int, b: int) -> bool:
-		var voltas_a := _carros[a].estatisticas.voltas
-		var voltas_b := _carros[b].estatisticas.voltas
-		return a < b if voltas_a == voltas_b else voltas_a > voltas_b
+		var prog_a := _carros[a].estatisticas.progresso_total()
+		var prog_b := _carros[b].estatisticas.progresso_total()
+		return a < b if is_equal_approx(prog_a, prog_b) else prog_a > prog_b
 	)
 
-	var posicao_atual := 1
 	for rank in ordem.size():
 		var i := ordem[rank]
-		if rank > 0 and _carros[i].estatisticas.voltas < _carros[ordem[rank - 1]].estatisticas.voltas:
-			posicao_atual = rank + 1
-		_linhas[i]["posicao"].text = str(posicao_atual)
+		_linhas[i]["posicao"].text = str(rank + 1)
 		_container_carros.move_child(_linhas[i]["painel"], rank)
 
 
@@ -212,55 +209,58 @@ func _novo_label(texto: String, tamanho: int, cor: Color) -> Label:
 	return label
 
 
-func _estilo(cor: Color, raio: int) -> StyleBoxFlat:
+func _estilo(cor: Color, raio: int, margem_v: int = 4) -> StyleBoxFlat:
 	var estilo := StyleBoxFlat.new()
 	estilo.bg_color = cor
 	estilo.set_corner_radius_all(raio)
 	estilo.content_margin_left = 7
 	estilo.content_margin_right = 7
-	estilo.content_margin_top = 5
-	estilo.content_margin_bottom = 5
+	estilo.content_margin_top = margem_v
+	estilo.content_margin_bottom = margem_v
 	return estilo
 
 
 func _criar_interface() -> void:
 	var painel := PanelContainer.new()
-	painel.position = Vector2(12, 12)
-	painel.custom_minimum_size = Vector2(230, 0)
-	painel.add_theme_stylebox_override("panel", _estilo(COR_PAINEL, 10))
+	painel.position = Vector2(10, 10)
+	painel.custom_minimum_size = Vector2(235, 0)
+	painel.add_theme_stylebox_override("panel", _estilo(COR_PAINEL, 10, 6))
 	add_child(painel)
 	_painel_placar = painel
 	painel.resized.connect(func() -> void: area_alterada.emit())
 
 	var principal := VBoxContainer.new()
-	principal.add_theme_constant_override("separation", 5)
+	principal.add_theme_constant_override("separation", 3)
 	painel.add_child(principal)
 
 	var cabecalho := HBoxContainer.new()
 	principal.add_child(cabecalho)
-	var titulo := _novo_label("CLASSIFICACAO", 15, Color.WHITE)
+	var titulo := _novo_label("CLASSIFICACAO", 13, Color.WHITE)
 	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cabecalho.add_child(titulo)
-	_cabecalho_corrida = _novo_label("01/10", 15, COR_CORRIDA)
+	_cabecalho_corrida = _novo_label("01/10", 13, COR_CORRIDA)
 	cabecalho.add_child(_cabecalho_corrida)
 
-	_cronometro = _novo_label("00:00.000", 14, Color.YELLOW)
-	principal.add_child(_cronometro)
-	_regras = _novo_label("5 VOLTAS  |  LIMITE 270 s", 12, COR_TEXTO_FRACO)
-	principal.add_child(_regras)
+	var subcabecalho := HBoxContainer.new()
+	principal.add_child(subcabecalho)
+	_cronometro = _novo_label("00:00.000", 12, Color.YELLOW)
+	_cronometro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	subcabecalho.add_child(_cronometro)
+	_regras = _novo_label("5 VOLTAS | 270 s", 11, COR_TEXTO_FRACO)
+	subcabecalho.add_child(_regras)
 
 	_container_carros = VBoxContainer.new()
-	_container_carros.add_theme_constant_override("separation", 7)
+	_container_carros.add_theme_constant_override("separation", 4)
 	principal.add_child(_container_carros)
 
 	principal.add_child(HSeparator.new())
-	principal.add_child(_novo_label("MELHOR VOLTA GERAL", 12, COR_TEXTO_FRACO))
-	_melhor_geral = _novo_label("Aguardando primeira volta...", 14, COR_DESTAQUE)
+	principal.add_child(_novo_label("MELHOR VOLTA GERAL", 10, COR_TEXTO_FRACO))
+	_melhor_geral = _novo_label("Aguardando primeira volta...", 12, COR_DESTAQUE)
 	principal.add_child(_melhor_geral)
 
 	if mostrar_telemetria:
 		principal.add_child(HSeparator.new())
-		_telemetria = _novo_label("", 12, COR_TEXTO)
+		_telemetria = _novo_label("", 11, COR_TEXTO)
 		principal.add_child(_telemetria)
 
 	_criar_painel_resultado()
@@ -273,7 +273,7 @@ func _criar_painel_resultado() -> void:
 
 	var painel := PanelContainer.new()
 	painel.custom_minimum_size = Vector2(520, 320)
-	painel.add_theme_stylebox_override("panel", _estilo(COR_PAINEL_RESULTADO, 14))
+	painel.add_theme_stylebox_override("panel", _estilo(COR_PAINEL_RESULTADO, 14, 10))
 	_overlay_resultado.add_child(painel)
 
 	var coluna := VBoxContainer.new()
@@ -306,15 +306,15 @@ func _novo_label_centrado(texto: String, tamanho: int, cor: Color, pai: Node) ->
 ## Cria a linha de um carro no placar e regista os seus Labels em _linhas.
 func _criar_linha_carro(carro: Carro) -> void:
 	var painel := PanelContainer.new()
-	painel.add_theme_stylebox_override("panel", _estilo(COR_LINHA, 6))
+	painel.add_theme_stylebox_override("panel", _estilo(COR_LINHA, 5, 3))
 	_container_carros.add_child(painel)
 
 	var horizontal := HBoxContainer.new()
-	horizontal.add_theme_constant_override("separation", 9)
+	horizontal.add_theme_constant_override("separation", 7)
 	painel.add_child(horizontal)
 
-	var posicao := _novo_label(str(_linhas.size() + 1), 20, Color.WHITE)
-	posicao.custom_minimum_size.x = 22
+	var posicao := _novo_label(str(_linhas.size() + 1), 16, Color.WHITE)
+	posicao.custom_minimum_size.x = 16
 	horizontal.add_child(posicao)
 
 	var barra_cor := ColorRect.new()
@@ -324,19 +324,17 @@ func _criar_linha_carro(carro: Carro) -> void:
 
 	var coluna := VBoxContainer.new()
 	coluna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	coluna.add_theme_constant_override("separation", 3)
+	coluna.add_theme_constant_override("separation", 1)
 	horizontal.add_child(coluna)
-	coluna.add_child(_novo_label(carro.nome, 16, Color.WHITE))
+	coluna.add_child(_novo_label(carro.nome, 13, Color.WHITE))
 
 	var linha := {"painel": painel, "posicao": posicao}
-	var informacao := {   # chave -> (texto inicial, cor)
-		"progresso": ["Volta 1/%d  |  Batidas 0" % _total_voltas, COR_TEXTO],
-		"ultima": ["Ultima: --:--.---", COR_TEXTO],
-		"melhor": ["Melhor: --:--.---", COR_DESTAQUE],
-		"velocidade": ["Velocidade: 0 km/h", COR_TEXTO],
-	}
-	for chave in informacao:
-		var label := _novo_label(informacao[chave][0], 12, informacao[chave][1])
-		coluna.add_child(label)
-		linha[chave] = label
+	var label_prog := _novo_label("V 1/%d  |  Batidas 0  |  0 km/h" % _total_voltas, 11, COR_TEXTO)
+	coluna.add_child(label_prog)
+	linha["progresso"] = label_prog
+
+	var label_tempos := _novo_label("Ult: --:--.---  |  Mel: --:--.---", 11, COR_DESTAQUE)
+	coluna.add_child(label_tempos)
+	linha["tempos"] = label_tempos
+
 	_linhas.append(linha)

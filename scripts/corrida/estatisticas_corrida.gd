@@ -124,6 +124,13 @@ func _concluir_volta() -> void:
 	volta_concluida.emit(voltas, duracao)
 
 
+## Distância acumulada (voltas completas + fração da volta atual) para ordenar ultrapassagens em tempo real.
+func progresso_total() -> float:
+	if _linha.is_empty():
+		return float(voltas)
+	return float(voltas) + float(_progresso) / float(_linha.size())
+
+
 ## "02:05.340" a partir de segundos; "--:--.---" se ainda não há tempo (negativo).
 static func formatar_tempo(segundos: float) -> String:
 	if segundos < 0.0:
