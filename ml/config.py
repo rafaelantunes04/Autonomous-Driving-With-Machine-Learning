@@ -30,10 +30,10 @@ LIMITE_PASSOS_TOTAL = 4800
 # mínima): os níveis são percorríveis por este carro, mas os ganchos exigem abrandar até ~10-20 km/h.
 # O nível 1 gera exatamente as mesmas pistas que antes dos ganchos.
 NIVEIS_PISTA = {
-    1: {"num_pontos": 12, "raio_min": 300.0, "raio_max": 600.0, "num_ganchos": 0, "fator_gancho": 0.35},
-    2: {"num_pontos": 14, "raio_min": 257.0, "raio_max": 514.0, "num_ganchos": 1, "fator_gancho": 0.60},
-    3: {"num_pontos": 14, "raio_min": 257.0, "raio_max": 514.0, "num_ganchos": 2, "fator_gancho": 0.45},
-    4: {"num_pontos": 16, "raio_min": 225.0, "raio_max": 450.0, "num_ganchos": 2, "fator_gancho": 0.35},
+    1: {"num_pontos": 12, "raio_min": 300.0, "raio_max": 600.0, "num_ganchos": 0, "fator_gancho": 0},
+    2: {"num_pontos": 14, "raio_min": 257.0, "raio_max": 514.0, "num_ganchos": 1, "fator_gancho": 0.80},
+    3: {"num_pontos": 14, "raio_min": 257.0, "raio_max": 514.0, "num_ganchos": 1, "fator_gancho": 0.60},
+    4: {"num_pontos": 16, "raio_min": 225.0, "raio_max": 450.0, "num_ganchos": 2, "fator_gancho": 0.45},
 }
 
 # Pistas reais: só para o teste final (nunca no treino nem na validação).
