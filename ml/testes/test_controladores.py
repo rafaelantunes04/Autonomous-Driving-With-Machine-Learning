@@ -11,7 +11,7 @@ from ml.testes.ambiente_falso import NoFalso
 
 torch.set_num_threads(1)
 
-OBS = [.5, -.25, .1, .2, .3, .4, .5, .05, -.1, .7, .3, .35]   # ordem de scripts/rl/observacao_rl.gd
+OBS = [.5, -.25, .7, .05, .3, .1, .2, .3, .4, .5, .35]   # ordem de scripts/rl/observacao_rl.gd
 CARRO = dict({"estado_obs_%d" % i: v for i, v in enumerate(OBS)},
              input_acel=0.0, input_dir=0.0, episodio_id=1)
 

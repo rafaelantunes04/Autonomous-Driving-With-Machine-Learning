@@ -11,13 +11,13 @@ from ml.config import MOTIVOS, NUM_OBSERVACOES
 
 # Posição de cada raycast nas observações (ver scripts/rl/observacao_rl.gd).
 SENSORES = {
-	"esquerda_2": 2,
-	"esquerda": 3,
-	"frente": 4,
-	"direita": 5,
-	"direita_2": 6,
-	"esquerda_3": 10,
-	"direita_3": 11,
+	"esquerda_3": 4,
+	"esquerda_2": 5,
+	"esquerda": 6,
+	"frente": 7,
+	"direita": 8,
+	"direita_2": 9,
+	"direita_3": 10,
 }
 
 
@@ -57,7 +57,7 @@ class CarroAPI:
 
 	@property
 	def angulo_rodas(self):
-		"""Ângulo das rodas da frente, de -1 (todo à esquerda) a 1 (todo à direita); 1.0 = 30°.
+		"""Ângulo das rodas da frente, de -1 (todo à esquerda) a 1 (todo à direita); 1.0 = ângulo máximo de direção (30° por omissão).
 
 		É a observação 1 do modelo, calculada no Godot (scripts/rl/observacao_rl.gd).
 		"""
@@ -65,11 +65,11 @@ class CarroAPI:
 
 	@property
 	def sensores(self):
-		"""Leitura dos 5 raycasts, de 0.0 (parede encostada) a 1.0 (livre)."""
+		"""Leitura dos 7 raycasts, de 0.0 (parede encostada) a 1.0 (livre)."""
 		return {nome: self._ler("estado_obs_%d" % i) for nome, i in SENSORES.items()}
 
 	def observacao(self):
-		"""As 7 observações do modelo, na mesma ordem de scripts/rl/observacao_rl.gd."""
+		"""As observações do modelo, na mesma ordem de scripts/rl/observacao_rl.gd."""
 		return [self._ler("estado_obs_%d" % i) for i in range(NUM_OBSERVACOES)]
 
 	# ------------------------------------------------------------ interno

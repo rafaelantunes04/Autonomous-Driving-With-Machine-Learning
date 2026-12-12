@@ -1,5 +1,24 @@
 # Histórico de versões
 
+## [2.1.0] — 2026-12-12
+
+Simplificação e reorganização das observações dos modelos.
+
+### Alterado
+- Observações reduzidas de 12 para 11.
+- Nova ordem: velocidade longitudinal, ângulo das rodas, acelerador, velocidade lateral e 7 sensores de distância, da esquerda para a direita.
+- A velocidade lateral passou a ser normalizada por 10 % da velocidade máxima (antes 50 %).
+- A avaliação passa a identificar também a cena do carro, onde estão definidos os sensores.
+
+### Removido
+- A velocidade de rotação nas observações, por ser praticamente dedutível da velocidade e do ângulo das rodas.
+
+### Corrigido
+- O ângulo das rodas é normalizado pelo ângulo de direção definido no carro, em vez de um valor fixo de 30°.
+
+### Compatibilidade
+- Os modelos treinados com versões anteriores não são compatíveis e têm de ser treinados de novo.
+
 ## [2.0.0] — 2026-12-12 (branch `melhorias-treino`)
 
 Revisão do treino e da avaliação a partir dos resultados da versão 1.0.0.

@@ -84,8 +84,6 @@ var estado_sensor_left_3: float:      ## raio a 90° (de lado), para ver a saíd
 var estado_sensor_right_3: float:
 	get: return _ler_sensor($Right_Sensor_3)
 
-## Velocidade de rotação do carro (rad/s, positivo = a virar para a direita), medida no último tick.
-var velocidade_rotacao: float = 0.0
 ## Acelerador efetivo (suavizado), de -1 (trava/marcha-atrás) a +1. Só leitura.
 var acelerador_efetivo: float:
 	get: return _acelerador
@@ -109,7 +107,7 @@ var estado_rumo: float:             ## graus, 0 a 360 (0 = +X)
 
 
 # Observações do modelo (ObservacaoRL.TAMANHO valores), calculadas uma vez por tick de física.
-# O Python lê as 7 observações com get("estado_obs_N").
+# O Python lê as observações com get("estado_obs_N").
 var _observacao_rl: ObservacaoRL
 var _obs_cache := PackedFloat32Array()
 var _obs_tick: int = -1
@@ -141,7 +139,7 @@ func invalidar_observacao() -> void:
 	_obs_tick = -1
 
 
-## estado_obs_0 ... estado_obs_6: o Python lê-os com get("estado_obs_N").
+## estado_obs_0 ... estado_obs_10: o Python lê-os com get("estado_obs_N").
 func _get(propriedade: StringName) -> Variant:
 	if propriedade.begins_with("estado_obs_"):
 		return _obs(int(propriedade.trim_prefix("estado_obs_")))
@@ -212,14 +210,12 @@ var rl_motivo: int:                    ## ver TreinoRL.Motivo: 0 nenhum, 1 batid
 
 
 func _physics_process(delta: float) -> void:
-	var rot_antes := rotation
 	velocity += _calcular_aceleracao(delta) * delta
 	_calcular_direcao(delta)
 	velocity = velocity.limit_length(velocidade_max)
 
 	var vel_antes := velocity
 	move_and_slide()
-	velocidade_rotacao = angle_difference(rot_antes, rotation) / delta
 
 	_detetar_colisoes(vel_antes, delta)
 
@@ -293,7 +289,6 @@ func reiniciar(nova_posicao: Vector2, nova_rotacao: float) -> void:
 	global_position = nova_posicao
 	global_rotation = nova_rotacao
 	velocity = Vector2.ZERO
-	velocidade_rotacao = 0.0
 	_acelerador = 0.0
 	direcao_rodas = 0.0
 	input_acel = 0.0

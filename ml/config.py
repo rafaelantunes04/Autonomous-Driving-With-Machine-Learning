@@ -55,7 +55,7 @@ LIMIAR_DESCER_NIVEL = 0.20
 PASSOS_FINE_TUNING = 50_000
 
 # Interface com o modelo: observações (ObservacaoRL.TAMANHO) e ações (acelerador e direção).
-NUM_OBSERVACOES = 12
+NUM_OBSERVACOES = 11
 NUM_ACOES = 2
 
 # Como acaba um episódio. A ordem tem de seguir o enum TreinoRL.Motivo.

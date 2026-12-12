@@ -49,10 +49,10 @@ class AmbienteInterno(gym.Env):
 		self.concluiu_nivel_4 = False
 
 		self.action_space = spaces.Box(-1.0, 1.0, shape=(NUM_ACOES,), dtype=np.float32)
-		# Ordem em scripts/rl/observacao_rl.gd: velocidade, rodas, 5 raycasts, velocidade lateral,
-		# rotação, acelerador, 2 raycasts laterais. Os raycasts vão de 0 a 1; o resto de -1 a 1.
+		# Ordem em scripts/rl/observacao_rl.gd: velocidade, rodas, acelerador, velocidade lateral
+		# (de -1 a 1) e 7 raycasts (de 0 a 1).
 		self.observation_space = spaces.Box(
-			low=np.array([-1, -1, 0, 0, 0, 0, 0, -1, -1, -1, 0, 0], dtype=np.float32),
+			low=np.array([-1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0], dtype=np.float32),
 			high=np.ones(NUM_OBSERVACOES, dtype=np.float32),
 			dtype=np.float32,
 		)

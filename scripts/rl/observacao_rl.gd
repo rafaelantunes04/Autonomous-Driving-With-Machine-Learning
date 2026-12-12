@@ -1,21 +1,18 @@
 extends RefCounted
 class_name ObservacaoRL
-## Posição do carro na pista (usada na recompensa) e as 7 observações do modelo, calculadas dentro
-## do Godot. A ordem dos valores faz parte da interface com o modelo treinado:
-## não a mudes (nem treino nem corrida_ppo.py funcionam com outra ordem).
+## Posição do carro na pista (usada na recompensa) e as 11 observações do modelo, calculadas
+## dentro do Godot. A ordem faz parte da interface com os modelos treinados:
+## se a mudares, tens de os treinar de novo.
+##
+## 0 velocidade longitudinal,
+## 1 ângulo das rodas,
+## 2 acelerador efetivo (suavizado),
+## 3 velocidade lateral (derrapagem; positivo = para a direita),
+## 4-10 raycasts (1.0 = livre, 0.0 = parede encostada), da esquerda para a direita:
+## esquerda_3, esquerda_2, esquerda, frente, direita, direita_2, direita_3.
+const TAMANHO: int = 11
 
-## Só o que o carro mede por si:
-## 0 velocidade longitudinal, 1 ângulo das rodas,
-## 2-6 raycasts (1.0 = livre, 0.0 = parede encostada), da esquerda para a direita:
-## esquerda_2, esquerda, frente, direita, direita_2,
-## 7 velocidade lateral (derrapagem; positivo = para a direita),
-## 8 velocidade de rotação (positivo = a virar para a direita),
-## 9 acelerador efetivo (suavizado; o carro demora ~0,8 s a passar de acelerar a travar),
-## 10-11 raycasts a 90° (esquerda_3, direita_3): mostram a saída de um gancho.
-const TAMANHO: int = 12
-
-const ESCALA_LATERAL: float = 0.5   ## velocidade lateral normalizada por metade da velocidade máxima
-const ROTACAO_MAX: float = 3.0      ## rad/s; a 30° de rodas e baixa velocidade o carro roda ~2 rad/s
+const ESCALA_LATERAL: float = 0.1   ## velocidade lateral normalizada para 10% da velocidade máxima
 
 var comprimento: float = 0.0   ## comprimento da linha central, em px
 
@@ -90,11 +87,10 @@ func calcular(carro: Carro) -> PackedFloat32Array:
 	var vmax: float = maxf(carro.velocidade_max, 1.0)
 	return PackedFloat32Array([
 		clampf(carro.velocity.dot(carro.transform.x) / vmax, -1.0, 1.0),
-		clampf(carro.direcao_rodas / deg_to_rad(30.0), -1.0, 1.0),
-		carro.estado_sensor_left_2, carro.estado_sensor_left, carro.estado_sensor_front,
-		carro.estado_sensor_right, carro.estado_sensor_right_2,
-		clampf(carro.velocity.dot(carro.transform.y) / (vmax * ESCALA_LATERAL), -1.0, 1.0),
-		clampf(carro.velocidade_rotacao / ROTACAO_MAX, -1.0, 1.0),
+		clampf(carro.direcao_rodas / deg_to_rad(carro.angulo_direcao), -1.0, 1.0),
 		clampf(carro.acelerador_efetivo, -1.0, 1.0),
-		carro.estado_sensor_left_3, carro.estado_sensor_right_3,
+		clampf(carro.velocity.dot(carro.transform.y) / (vmax * ESCALA_LATERAL), -1.0, 1.0),
+		carro.estado_sensor_left_3, carro.estado_sensor_left_2, carro.estado_sensor_left,
+		carro.estado_sensor_front,
+		carro.estado_sensor_right, carro.estado_sensor_right_2, carro.estado_sensor_right_3,
 	])

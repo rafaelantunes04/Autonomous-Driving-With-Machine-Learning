@@ -15,18 +15,20 @@ Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda
 
 ## Índice
 
-- [Funcionalidades](#funcionalidades)
-- [Resultados](#resultados)
-- [Requisitos](#requisitos)
-- [Instalação](#instalação)
-- [Utilização](#utilização)
-- [Treino](#treino)
-- [Avaliação](#avaliação)
-- [Estrutura do projeto](#estrutura-do-projeto)
-- [Testes](#testes)
-- [Limitações](#limitações)
-- [Dados de terceiros](#dados-de-terceiros)
-- [Licença](#licença)
+- [Condução Autónoma com Aprendizagem por Reforço](#condução-autónoma-com-aprendizagem-por-reforço)
+  - [Índice](#índice)
+  - [Funcionalidades](#funcionalidades)
+  - [Resultados](#resultados)
+  - [Requisitos](#requisitos)
+  - [Instalação](#instalação)
+  - [Utilização](#utilização)
+  - [Treino](#treino)
+  - [Avaliação](#avaliação)
+  - [Estrutura do projeto](#estrutura-do-projeto)
+  - [Testes](#testes)
+  - [Limitações](#limitações)
+  - [Dados de terceiros](#dados-de-terceiros)
+  - [Licença](#licença)
 
 ---
 
@@ -34,7 +36,7 @@ Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda
 
 - **Pistas procedimentais reproduzíveis** a partir de uma seed, com ganchos (curvas muito fechadas) e 4 níveis de dificuldade graduais. Metade das pistas é percorrida no sentido inverso, para haver tantas curvas à esquerda como à direita.
 - **Aprendizagem curricular**: janela de 50 episódios; sobe de nível com ≥ 75 % de voltas concluídas e desce com ≤ 20 %; 85 % das pistas do nível atual e 15 % de revisão dos níveis abaixo. Depois do nível 4 há uma fase de **ajuste fino** de 50 000 passos com os 4 níveis sorteados por igual.
-- **12 observações normalizadas**: velocidade longitudinal e lateral, ângulo das rodas, rotação, acelerador e 7 sensores de distância (RayCast2D). **2 ações contínuas**: acelerador/travão e direção.
+- **11 observações normalizadas**: velocidade longitudinal, ângulo das rodas, acelerador, velocidade lateral e 7 sensores de distância (RayCast2D). **2 ações contínuas**: acelerador/travão e direção.
 - **Regras de episódio**: termina na primeira colisão, ao completar uma volta, ao fim de 100 passos sem progresso (carro parado) ou no limite de segurança, que é proporcional ao comprimento da pista.
 - **Circuitos reais** — Mónaco, Estoril e Silverstone —, usados apenas no teste final, nos dois sentidos e a partir de 5 pontos de partida.
 - **Avaliação reproduzível**: seeds reservadas para validação e teste, cópia dos modelos avaliados, identificação por SHA-256 e resultados em CSV/JSON.
@@ -212,11 +214,11 @@ Cada execução cria `resultados/<conjunto>/<data-hora>/` com:
 │   └── config.py     Configuração partilhada: níveis, hiperparâmetros, limites e seeds
 ├── configuracoes/    Seeds reservadas para validação e teste
 ├── docs/             Protocolo de avaliação e proposta do projeto
-├── logs/             Registos de treino (fora do Git)
-└── resultados/       Resultados das avaliações (fora do Git)
+├── logs/             Registos de treino
+└── resultados/       Resultados das avaliações
 ```
 
-`addons/`, `.godot/`, `logs/`, `resultados/`, as replays do SAC e as cópias `.anterior` e `.parcial` dos modelos não são versionadas.
+`addons/`, `.godot/`, `resultados/`, as replays do SAC e as cópias `.anterior` e `.parcial` dos modelos não são versionadas.
 
 ## Testes
 
