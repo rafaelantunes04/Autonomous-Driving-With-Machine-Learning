@@ -1,0 +1,41 @@
+# Histórico de versões
+
+## [2.0.0] — 2026-12-12 (branch `melhorias-treino`)
+
+Revisão do treino e da avaliação a partir dos resultados da versão 1.0.0.
+
+### Adicionado
+- Ganchos (curvas muito fechadas) no gerador de pistas.
+- Metade das pistas geradas percorrida no sentido inverso, para equilibrar as curvas à esquerda e à direita.
+- Circuito de Silverstone, a juntar ao Mónaco e ao Estoril.
+- Teste final nos três circuitos reais, nos dois sentidos e a partir de 5 pontos de partida (conjunto `reais`).
+- Observações: 12 em vez de 7, com dois sensores laterais novos, velocidade lateral, velocidade de rotação e acelerador.
+- Regra de paragem: o episódio termina ao fim de 100 passos sem progresso, com penalização.
+- Registo das trajetórias, passo a passo, no treino e na avaliação.
+- Taxa de paragem (`taxa_parado`) nos resumos da avaliação.
+
+### Alterado
+- Os 4 níveis do currículo passaram a ser graduais, com ganchos a partir do nível 2.
+- A janela de sucesso do currículo é limpa ao descer de nível, e as pistas de revisão são sorteadas entre todos os níveis abaixo.
+- O PPO e o PPO-LSTM passaram a usar gSDE, para uma exploração mais estável.
+- O limite de segurança de cada episódio é proporcional ao comprimento da pista.
+- Os ficheiros de cada avaliação passaram a chamar-se `<conjunto>_<data-hora>_<tipo>`.
+- Um treino de raiz move os CSV do treino anterior para `logs/anteriores/`.
+- Os modelos incompatíveis com as observações atuais são ignorados na avaliação e ficam registados.
+
+### Corrigido
+- O cálculo da velocidade de rotação nas observações.
+- Os ficheiros CSV que ficavam abertos quando um treino era interrompido.
+
+### Removido
+- A cena `comparacao_silverstone.tscn`, que não era usada.
+
+## [1.0.0] — 2026-12-11 (commit `5917406`)
+
+Versão descrita no primeiro relatório.
+
+- Simulador 2D em Godot com pistas procedimentais e os circuitos do Mónaco e do Estoril.
+- Modelos PPO-MLP, SAC-MLP e PPO-LSTM com 7 observações e 2 ações contínuas.
+- Currículo de 4 níveis e ajuste fino de 50 000 passos.
+- Avaliação nos conjuntos de validação e de teste, com seeds reservadas.
+- Corrida conjunta dos agentes e classificação em tempo real.

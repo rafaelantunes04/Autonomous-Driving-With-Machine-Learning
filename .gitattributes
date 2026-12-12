@@ -1,0 +1,14 @@
+# Quebras de linha normalizadas: LF no repositório e na pasta de trabalho, em qualquer
+# sistema (o Godot grava os ficheiros com LF). Evita commits em que o ficheiro inteiro
+# aparece alterado só por causa de CRLF/LF.
+* text=auto eol=lf
+
+# Ficheiros binários (nunca converter)
+*.zip binary
+*.pkl binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.ttf binary
+*.otf binary

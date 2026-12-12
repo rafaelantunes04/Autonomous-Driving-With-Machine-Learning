@@ -1,5 +1,10 @@
 # Condução Autónoma com Aprendizagem por Reforço
 
+[![Godot](https://img.shields.io/badge/Godot-4.7.2-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
+[![Python](https://img.shields.io/badge/Python-3.14-3776ab?logo=python&logoColor=white)](https://www.python.org)
+[![Stable-Baselines3](https://img.shields.io/badge/Stable--Baselines3-2.9.2-orange)](https://github.com/DLR-RM/stable-baselines3)
+[![Licença: MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-green.svg)](LICENSE)
+
 Simulador de corridas 2D em **Godot 4.7** onde três agentes de aprendizagem por reforço aprendem a conduzir um carro com controlo contínuo de aceleração e direção: **PPO-MLP**, **SAC-MLP** e **PPO-LSTM** (Stable-Baselines3 e SB3-Contrib). O Python corre dentro do motor de jogo através do **py4godot**, e a física, as observações e a recompensa são iguais para os três modelos.
 
 Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda** — Licenciatura em Inteligência Artificial e Ciência de Dados, Universidade da Beira Interior (2026/2027).
@@ -21,6 +26,7 @@ Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda
 - [Testes](#testes)
 - [Limitações](#limitações)
 - [Dados de terceiros](#dados-de-terceiros)
+- [Licença](#licença)
 
 ---
 
@@ -230,3 +236,7 @@ Os testes verificam o treino, a retoma, os registos, a avaliação e a coerênci
 ## Dados de terceiros
 
 - **Bibliotecas**: [Godot Engine](https://godotengine.org), [py4godot](https://github.com/niklas2902/py4godot), [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3), [SB3-Contrib](https://github.com/Stable-Baselines-Team/stable-baselines3-contrib), [Gymnasium](https://gymnasium.farama.org) e [PyTorch](https://pytorch.org).
+
+## Licença
+
+Código distribuído sob a licença [MIT](LICENSE). O histórico de versões está em [`CHANGELOG.md`](CHANGELOG.md).
