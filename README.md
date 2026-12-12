@@ -132,7 +132,7 @@ Abre `project.godot` no Godot 4.7.2, abre a cena pretendida e corre-a com **F6**
 | Cena | Função |
 |---|---|
 | `cenas/track.tscn` | Corrida principal, com condução manual e pelos modelos (cena do F5) |
-| `cenas/comparacao.tscn` | Corrida conjunta dos agentes, por omissão no Mónaco |
+| `cenas/comparacao.tscn` | Corrida conjunta dos agentes. O circuito escolhe-se no nó `Pista` (**Circuito**: Mónaco, Estoril ou Silverstone; **Circuito inverso** para o outro sentido) |
 | `cenas/treino_ppo.tscn` | Treino do PPO-MLP |
 | `cenas/treino_sac.tscn` | Treino do SAC-MLP |
 | `cenas/treino_ppo_lstm.tscn` | Treino do PPO-LSTM |

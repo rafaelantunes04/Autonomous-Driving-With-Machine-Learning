@@ -32,6 +32,7 @@ Revisão do treino e da avaliação a partir dos resultados da versão 1.0.0.
 - Regra de paragem: o episódio termina ao fim de 100 passos sem progresso, com penalização.
 - Registo das trajetórias, passo a passo, no treino e na avaliação.
 - Taxa de paragem (`taxa_parado`) nos resumos da avaliação.
+- Opção **Circuito** no nó `Pista`: a corrida conjunta pode correr no Mónaco, no Estoril ou em Silverstone, em qualquer sentido, sem precisar de uma cena por circuito.
 
 ### Alterado
 - Os 4 níveis do currículo passaram a ser graduais, com ganchos a partir do nível 2.
