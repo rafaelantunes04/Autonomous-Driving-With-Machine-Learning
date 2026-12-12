@@ -1,9 +1,21 @@
-# Versões observadas no Python embutido do projeto.
-# Instalar primeiro a distribuição torch adequada (CPU ou CUDA); ver README.
+# Dependências Python do projeto (Python 3.14.4 embutido no py4godot).
+# Instalar no Python do addon, não no Python do sistema:
+#   & ".\addons\py4godot\cpython-3.14.4-windows64\python\python.exe" -s -m pip install -r requirements.txt
+#
+# PyTorch: o download_addon.py instala a variante certa antes deste ficheiro
+#   --torch-index cu130  ->  torch==2.14.1+cu130 (https://download.pytorch.org/whl/cu130)
+#   --torch-index cpu    ->  torch==2.14.1       (https://download.pytorch.org/whl/cpu)
+# Com o torch já instalado, o pip mantém a variante existente.
+
+# Aprendizagem por reforço
 torch==2.14.1
-numpy==2.5.5
 stable-baselines3==2.9.2
 sb3-contrib==2.9.2
 gymnasium==1.4.0
-tensorboard==2.21.0
+
+# Cálculo numérico e utilitários
+numpy==2.5.5
 packaging==26.3
+
+# Monitorização do treino
+tensorboard==2.21.0

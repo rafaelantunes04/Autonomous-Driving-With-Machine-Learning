@@ -1,105 +1,233 @@
-# Condução Autónoma com Machine Learning
+# Condução Autónoma com Aprendizagem por Reforço
 
-Projeto Godot 2D com PPO, SAC e PPO-LSTM. Python corre dentro do engine através do py4godot. A física e a recompensa são comuns aos três modelos.
+Simulador de corridas 2D em **Godot 4.7** onde três agentes de aprendizagem por reforço aprendem a conduzir um carro com controlo contínuo de aceleração e direção: **PPO-MLP**, **SAC-MLP** e **PPO-LSTM** (Stable-Baselines3 e SB3-Contrib). O Python corre dentro do motor de jogo através do **py4godot**, e a física, as observações e a recompensa são iguais para os três modelos.
 
-## Começar
+Projeto Prático 2 da unidade curricular **Redes Neuronais e Aprendizagem Profunda** — Licenciatura em Inteligência Artificial e Ciência de Dados, Universidade da Beira Interior (2026/2027).
 
-Abre `project.godot`. No painel de ficheiros abre a cena pretendida e usa **F6**:
+**Autores:** Rafael Antunes · Bruno Vicente · Lucas Galveias · Gabriel Souza
 
-| Cena | Função |
+---
+
+## Índice
+
+- [Funcionalidades](#funcionalidades)
+- [Resultados](#resultados)
+- [Requisitos](#requisitos)
+- [Instalação](#instalação)
+- [Utilização](#utilização)
+- [Treino](#treino)
+- [Avaliação](#avaliação)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Testes](#testes)
+- [Limitações](#limitações)
+- [Dados de terceiros](#dados-de-terceiros)
+
+---
+
+## Funcionalidades
+
+- **Pistas procedimentais reproduzíveis** a partir de uma seed, com ganchos (curvas muito fechadas) e 4 níveis de dificuldade graduais. Metade das pistas é percorrida no sentido inverso, para haver tantas curvas à esquerda como à direita.
+- **Aprendizagem curricular**: janela de 50 episódios; sobe de nível com ≥ 75 % de voltas concluídas e desce com ≤ 20 %; 85 % das pistas do nível atual e 15 % de revisão dos níveis abaixo. Depois do nível 4 há uma fase de **ajuste fino** de 50 000 passos com os 4 níveis sorteados por igual.
+- **12 observações normalizadas**: velocidade longitudinal e lateral, ângulo das rodas, rotação, acelerador e 7 sensores de distância (RayCast2D). **2 ações contínuas**: acelerador/travão e direção.
+- **Regras de episódio**: termina na primeira colisão, ao completar uma volta, ao fim de 100 passos sem progresso (carro parado) ou no limite de segurança, que é proporcional ao comprimento da pista.
+- **Circuitos reais** — Mónaco, Estoril e Silverstone —, usados apenas no teste final, nos dois sentidos e a partir de 5 pontos de partida.
+- **Avaliação reproduzível**: seeds reservadas para validação e teste, cópia dos modelos avaliados, identificação por SHA-256 e resultados em CSV/JSON.
+- **Visualização**: corrida conjunta dos agentes, sensores visíveis, classificação e tempos em tempo real, e TensorBoard.
+
+## Resultados
+
+Avaliação determinística dos modelos finais, todos treinados com as mesmas regras (até 300 000 passos de currículo, mais 50 000 de ajuste fino no SAC).
+
+**Taxa de voltas concluídas**
+
+| Modelo | Validação (40 pistas) | Teste (120 pistas) | Circuitos reais (30 tentativas) |
+|---|---|---|---|
+| SAC-MLP | 92,5 % | 95,0 % | 100 % |
+| SAC-MLP (ajuste fino) | 90,0 % | 92,5 % | 100 % |
+| PPO-LSTM | 30,0 % | 24,2 % | 53,3 % |
+| PPO-MLP | 25,0 % | 23,3 % | 23,3 % |
+
+**Circuitos reais — voltas concluídas (em 10, por circuito) e tempo médio simulado**
+
+| Modelo | Mónaco | Estoril | Silverstone |
+|---|---|---|---|
+| SAC-MLP (ajuste fino) | 10 · 105,8 s | 10 · 78,0 s | 10 · 176,3 s |
+| SAC-MLP | 10 · 121,8 s | 10 · 87,4 s | 10 · 205,5 s |
+| PPO-LSTM | 0 | 6 · 67,6 s | 10 · 155,6 s |
+| PPO-MLP | 0 | 0 | 7 · 159,9 s |
+
+- **O SAC completa o currículo e generaliza** para os três circuitos reais, que nunca viu no treino.
+- **Os dois PPO ficam pelo nível 2.** Falham nos ganchos e nas curvas em S, e no Mónaco não completam nenhuma volta.
+- **O ajuste fino** não altera a taxa de conclusão do SAC de forma significativa, mas torna as voltas nos circuitos reais 11 a 14 % mais rápidas.
+
+Cada configuração corresponde a **um único treino**, por isso diferenças de poucos pontos percentuais não são conclusivas. O protocolo completo está em [`docs/avaliacao.md`](docs/avaliacao.md).
+
+## Requisitos
+
+| Componente | Versão |
 |---|---|
-| `cenas/track.tscn` | Corrida principal: manual, PPO, SAC e PPO-LSTM (F5) |
-| `cenas/treino_ppo.tscn` | Treino PPO |
-| `cenas/treino_sac.tscn` | Treino SAC |
-| `cenas/treino_ppo_lstm.tscn` | Treino PPO-LSTM |
-| `cenas/comparacao.tscn` | Demonstração com manual, PPO verde, SAC ciano e LSTM magenta |
-| `cenas/avaliacao.tscn` | Avaliação sequencial dos três modelos em pistas reservadas |
+| Godot | 4.7.2 (stable) |
+| py4godot | 4.7-alpha-21, com Python embutido 3.14.4 |
+| Sistema | Windows 10/11 (o addon instalado é a versão windows64) |
+| GPU (opcional) | NVIDIA com CUDA 13.0; também corre em CPU |
 
-**F5 executa track.tscn**, não a cena que tens aberta. Um script Python não é uma cena executável.
+As bibliotecas Python estão fixadas em [`requirements.txt`](requirements.txt) e instalam-se no Python embutido do py4godot, não no Python do sistema.
 
 ## Instalação
 
-Ambiente local verificado: Godot 4.7.2, py4godot identificado localmente como 4.7-alpha-21 e Python embutido 3.14.4. Compatibilidade do addon e engine deve ser mantida. O instalador ainda permite `--url` para escolher o ZIP; o endereço `latest` não garante a mesma release no futuro.
+Todos os comandos são para PowerShell, na raiz do projeto.
 
-Na raiz do projeto, em PowerShell (uma linha por comando):
+**1. Clonar o repositório**
+
+```powershell
+git clone https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning.git; cd Autonomous-Driving-With-Machine-Learning
+```
+
+**2. Instalar o py4godot e as dependências** (o instalador precisa de `tqdm` no Python do sistema)
 
 ```powershell
 python -m pip install tqdm
 ```
 
-Para a configuração NVIDIA CUDA 13.0 testada neste computador:
+Com GPU NVIDIA (CUDA 13.0):
 
 ```powershell
 python download_addon.py --torch-index cu130
 ```
 
-Para CPU:
+Só com CPU:
 
 ```powershell
 python download_addon.py --torch-index cpu
 ```
 
-Para instalar apenas as dependências no addon existente, preservando a distribuição torch compatível já instalada:
+O instalador descarrega o py4godot para `addons/` e instala o PyTorch e o `requirements.txt` no Python embutido. Também aceita `--url` para escolher outra versão do py4godot, `--sem-deps` para não instalar dependências e `--force` para reinstalar.
+
+**3. (Opcional) Reinstalar só as dependências**, mantendo o PyTorch já instalado:
 
 ```powershell
 & ".\addons\py4godot\cpython-3.14.4-windows64\python\python.exe" -s -m pip install -r requirements.txt
 ```
 
-Verificação:
+**4. Verificar**
 
 ```powershell
 & ".\addons\py4godot\cpython-3.14.4-windows64\python\python.exe" -s -m pip check
 ```
 
-O requirements principal fixa as versões observadas e não força cu126. A distribuição CUDA 13.0 é a usada na RTX 5070 Ti local. CPU/CUDA e o controlador NVIDIA têm de ser adequados ao computador; não reinstalar a cada pull. O parâmetro `-s` evita misturar bibliotecas do utilizador com as do addon.
+O parâmetro `-s` evita que o Python embutido use bibliotecas instaladas no perfil do utilizador.
 
-## Treinar e continuar
+## Utilização
 
-Seleciona o nó `Corrida` na cena de treino. Define passos, seed, dispositivo, velocidade e intervalo de gravação. `auto` usa CPU para PPO-MLP e CUDA, se disponível, para SAC/LSTM. CUDA detetada não substitui um teste de operação na GPU. Todas as cenas começam com 100000 passos, seed 42, velocidade 10 e gravação a cada 10 episódios. A velocidade mantém o passo físico de 1/60 s.
+Abre `project.godot` no Godot 4.7.2, abre a cena pretendida e corre-a com **F6**. O **F5** corre sempre a cena principal (`track.tscn`).
 
-No primeiro treino deixa **Treino continuar desativado**. Para continuar, ativa-o: o número de passos é adicional. PPO pode ultrapassar ligeiramente o pedido para terminar o bloco de recolha. SAC começa as atualizações depois de 1000 passos. PPO/LSTM alternam recolha e atualizações, podendo haver pausas visíveis.
+| Cena | Função |
+|---|---|
+| `cenas/track.tscn` | Corrida principal, com condução manual e pelos modelos (cena do F5) |
+| `cenas/comparacao.tscn` | Corrida conjunta dos agentes, por omissão no Mónaco |
+| `cenas/treino_ppo.tscn` | Treino do PPO-MLP |
+| `cenas/treino_sac.tscn` | Treino do SAC-MLP |
+| `cenas/treino_ppo_lstm.tscn` | Treino do PPO-LSTM |
+| `cenas/avaliacao.tscn` | Avaliação quantitativa (validação, teste ou circuitos reais) |
+| `cenas/pista_monaco.tscn`, `pista_estoril.tscn`, `pista_silverstone.tscn` | Circuitos reais |
 
-O treino grava diretamente em `ml/pesos/`, a pasta usada pelas cenas de condução:
+Os modelos usados nas corridas são lidos de `ml/pesos/`.
 
-- PPO e LSTM: `<modelo>.zip`. SAC: `sac_mlp.zip` e `sac_mlp.replay.pkl`.
-- Um treino do zero, quando já existe um modelo, grava em `<modelo>.parcial.<data>`. O modelo só é substituído se o treino chegar ao fim, ficando antes uma cópia `<modelo>.anterior.<data>`.
-- Se fechares o jogo a meio de um treino do zero, o modelo anterior não muda. Para aproveitar o parcial, copia-o para o nome do modelo (no SAC, o ZIP e o replay).
-- Ao continuar um treino, as gravações substituem o próprio modelo. Num erro inesperado não há gravação final, mas mantêm-se as gravações periódicas já feitas.
-- São mantidas as 5 cópias `.anterior` e as 5 `.parcial` mais recentes de cada modelo.
+## Treino
 
-Registos em `logs/`: `episodios_<modelo>.csv` e `treino_<modelo>.csv` (cada execução acrescenta linhas), mais as curvas do TensorBoard quando está instalado.
+1. Abre a cena de treino do modelo e seleciona o nó `Corrida`.
+2. No grupo **Treino** do Inspetor define:
+   - os passos (300 000 por omissão nas cenas);
+   - a seed (42);
+   - o dispositivo (`auto`, `cpu` ou `cuda`);
+   - a velocidade da simulação (20×);
+   - o intervalo de gravação (a cada 10 episódios).
+3. Deixa **Treino continuar** desligado para treinar de raiz. Ligado, retoma o modelo existente e os passos passam a ser adicionais.
+4. Corre com **F6**. O treino para sozinho quando atinge os passos pedidos. Se o agente dominar o nível 4 antes disso, faz a seguir a fase de ajuste fino.
 
-Retomar qualquer modelo inicia um novo episódio; não reproduz exatamente a posição, o RNG e a sequência da execução interrompida. Carregar apenas checkpoints/replays de origem conhecida. Os dois ficheiros do SAC devem pertencer à mesma gravação; não há transação atómica entre eles.
+| Saída | Localização |
+|---|---|
+| Modelos | `ml/pesos/<modelo>.zip`. O SAC grava também `sac_mlp.replay.pkl`, e o ajuste fino grava `<modelo>_fine_tuned.zip` |
+| Proteção do modelo anterior | Um treino de raiz grava primeiro em `<modelo>.parcial.<data>`. O modelo antigo só é substituído no fim, e fica uma cópia `<modelo>.anterior.<data>`. São mantidas as 5 cópias mais recentes de cada tipo |
+| Registos | `logs/episodios_<modelo>.csv` (um episódio por linha), `logs/treino_<modelo>.csv` (métricas de otimização) e `logs/trajetorias_<modelo>.csv` (um episódio em cada 50, passo a passo) |
+| Treinos anteriores | Um treino de raiz move os CSV do treino anterior para `logs/anteriores/<nome>_<AAAAMMDD-HHMM>.csv` |
+| Curvas | TensorBoard em `logs/` |
 
-## Avaliar para o relatório
+Para ver as curvas de treino no TensorBoard:
 
-Ver `docs/avaliacao.md`. A cena `avaliacao.tscn` abre por omissão o conjunto **validacao**. O conjunto **teste** deve ser reservado para depois de fixar configurações e modelos. Não há aprendizagem durante a avaliação. A demonstração `comparacao.tscn` mantém as regras de campeonato e para todos quando há um vencedor; não é a fonte de tempos independentes do relatório.
+```powershell
+& ".\addons\py4godot\cpython-3.14.4-windows64\python\python.exe" -s -m tensorboard.main --logdir logs
+```
 
-## Organização
+O PPO e o PPO-LSTM alternam entre recolher experiência e atualizar a rede. Durante as atualizações a simulação fica parada alguns segundos, o que é normal, sobretudo na LSTM.
 
-- `scripts/carro`, `scripts/pista`, `scripts/corrida`, `scripts/ui`: simulação e visualização.
-- `scripts/rl`: observações, recompensa e regras dos episódios.
-- `ml/controladores/ponte_treino.py`: ponte comum Godot/Python para treino e avaliação.
-- `ml/treino/`: gestão do treino e registos CSV.
-- `ml/modelos.py`: gravação, carregamento e inferência dos modelos.
-- `ml/pesos/`: modelos escolhidos para condução e retoma.
-- `logs/`: CSVs e TensorBoard do treino.
-- `ml/config.py`: configuração partilhada (modelos, hiperparâmetros, limites, seeds e pastas).
-- `ml/ambiente/`: comunicação com o simulador.
-- `ml/controladores/corrida_*.py`: controladores de demonstração.
-- `ml/avaliacao.py`, `configuracoes/pistas.json`: avaliação e pistas reservadas.
-- `docs/Projeto Redes.pdf`: proposta original.
-- `ml/testes/`: testes de treino, retoma, memória e avaliação.
+## Avaliação
 
-O código Python pertence ao pacote `ml`. Os controladores carregados pelo Godot preparam o caminho da raiz para importar esse pacote, mesmo quando o editor é aberto fora da pasta do projeto. `addons`, `.godot` e `__pycache__` não pertencem ao Git. `logs` e `resultados` também ficam fora do Git por omissão: preservar cópias externas e publicar explicitamente os artefactos selecionados. Os ZIP de `ml/pesos` podem ser versionados se forem modelos escolhidos; o replay é ignorado pelo tamanho. O código de uma branch não leva automaticamente todos os modelos locais para os colegas.
+Abre `cenas/avaliacao.tscn` e, no nó `Corrida`, escolhe o **Conjunto avaliacao**:
+
+| Conjunto | Pistas | Tentativas por modelo |
+|---|---|---|
+| `validacao` | 10 seeds reservadas × 4 níveis | 40 |
+| `teste` | 30 seeds reservadas × 4 níveis (usar só depois de fixar os modelos) | 120 |
+| `reais` | Mónaco, Estoril e Silverstone × 2 sentidos × 5 partidas | 30 |
+
+Com `Avaliacao limite pistas = 0` são usadas todas as pistas. Um valor positivo serve só para testes rápidos.
+
+A avaliação é determinística e não altera os modelos. A memória da LSTM é reiniciada no início de cada tentativa. Os modelos incompatíveis com as observações atuais são ignorados e ficam registados.
+
+Cada execução cria `resultados/<conjunto>/<data-hora>/` com:
+
+| Ficheiro | Conteúdo |
+|---|---|
+| `<conjunto>_<data-hora>_configuracao.json` | Seeds, regras, estado, SHA-256 dos modelos e do código |
+| `<conjunto>_<data-hora>_episodios.csv` | Um episódio por linha: resultado, motivo, progresso, recompensa e tempos |
+| `<conjunto>_<data-hora>_trajetorias.csv` | Posição, comandos e velocidade em cada passo |
+| `<conjunto>_<data-hora>_resumo.json` | Taxas e médias por modelo: global, por nível ou por circuito |
+| `modelos/` | Cópia dos modelos avaliados |
+
+## Estrutura do projeto
+
+```
+├── cenas/            Cenas Godot: corrida, treino, avaliação, carro e circuitos reais
+├── scripts/
+│   ├── carro/        Física do carro, sensores e ponte com o treino
+│   ├── pista/        Gerador procedimental, geometria e pistas desenhadas
+│   ├── corrida/      Gestão da corrida, do treino e da avaliação
+│   ├── rl/           Observações, recompensa e regras dos episódios
+│   └── ui/           HUD e classificação
+├── ml/
+│   ├── ambiente/     Ambiente Gymnasium e comunicação com o simulador
+│   ├── controladores/ Ponte Godot/Python (treino e avaliação) e controladores das corridas
+│   ├── treino/       Treino com currículo, ajuste fino e registos CSV
+│   ├── testes/       Testes unitários e de integração
+│   ├── pesos/        Modelos treinados
+│   ├── avaliacao.py  Protocolo de avaliação
+│   ├── modelos.py    Gravação, carregamento e inferência
+│   └── config.py     Configuração partilhada: níveis, hiperparâmetros, limites e seeds
+├── configuracoes/    Seeds reservadas para validação e teste
+├── docs/             Protocolo de avaliação e proposta do projeto
+├── logs/             Registos de treino (fora do Git)
+└── resultados/       Resultados das avaliações (fora do Git)
+```
+
+`addons/`, `.godot/`, `logs/`, `resultados/`, as replays do SAC e as cópias `.anterior` e `.parcial` dos modelos não são versionadas.
 
 ## Testes
-
-Usar o Python embutido, sem depender de `.validation/deps`:
 
 ```powershell
 & ".\addons\py4godot\cpython-3.14.4-windows64\python\python.exe" -s -B -m unittest discover -s ml/testes -v
 ```
 
-Ainda é necessário avaliar várias seeds de treino (por exemplo 42, 43 e 44), guardar cada execução e reportar variabilidade. Os testes técnicos não demonstram que o agente conduz bem.
+Os testes verificam o treino, a retoma, os registos, a avaliação e a coerência entre as constantes do Python e do GDScript, usando um ambiente falso. Não provam que um agente conduz bem: isso é medido na avaliação.
 
+## Limitações
+
+- Cada modelo foi treinado uma única vez (seed 42). A variabilidade entre treinos não está medida.
+- O SAC completou o currículo em cerca de 128 000 passos; os PPO usaram os 300 000 sem o completar. A comparação é feita com o mesmo limite de passos, não com a mesma quantidade de experiência útil.
+- As tentativas nos circuitos reais vêm de apenas três circuitos e não são independentes entre si.
+- A física é 2D e simplificada, e não há outros carros durante o treino.
+
+## Dados de terceiros
+
+- **Silverstone**: linha central do [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database) (Technical University of Munich, licença LGPL-3.0, derivada de dados do OpenStreetMap), convertida para a escala do simulador.
+- **Bibliotecas**: [Godot Engine](https://godotengine.org), [py4godot](https://github.com/niklas2902/py4godot), [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3), [SB3-Contrib](https://github.com/Stable-Baselines-Team/stable-baselines3-contrib), [Gymnasium](https://gymnasium.farama.org) e [PyTorch](https://pytorch.org).
