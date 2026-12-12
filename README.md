@@ -2,7 +2,7 @@
 
 Simulador de corridas 2D em **Godot 4.7** onde três agentes de aprendizagem por reforço aprendem a conduzir um carro com controlo contínuo de aceleração e direção: **PPO-MLP**, **SAC-MLP** e **PPO-LSTM** (Stable-Baselines3 e SB3-Contrib). O Python corre dentro do motor de jogo através do **py4godot**, e a física, as observações e a recompensa são iguais para os três modelos.
 
-Projeto Prático 2 da unidade curricular **Redes Neuronais e Aprendizagem Profunda** — Licenciatura em Inteligência Artificial e Ciência de Dados, Universidade da Beira Interior (2026/2027).
+Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda** — Licenciatura em Inteligência Artificial e Ciência de Dados, Universidade da Beira Interior (2026/2027).
 
 **Autores:** Rafael Antunes · Bruno Vicente · Lucas Galveias · Gabriel Souza
 
