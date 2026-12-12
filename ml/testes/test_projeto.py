@@ -66,7 +66,7 @@ class Projeto(unittest.TestCase):
                 self.assertGreaterEqual(params["num_pontos"], anterior["num_pontos"])
             anterior = params
         self.assertEqual(NIVEIS_PISTA[1]["num_ganchos"], 0)   # nível 1 = pistas de sempre
-        for errado in ({"num_ganchos": -1}, {"fator_gancho": 0.0}, {"fator_gancho": 2}):
+        for errado in ({"num_ganchos": -1}, {"num_ganchos": 1, "fator_gancho": 0.0}, {"fator_gancho": 2}):
             with self.assertRaises(ValueError):
                 AmbienteInterno._validar_pista(errado)
 
@@ -130,6 +130,13 @@ class Projeto(unittest.TestCase):
         self.assertIn("@export var sentido_aleatorio: bool = true", gd)
         self.assertIn("static func sentido_inverso(seed_: int) -> bool", gd)
         self.assertIn("elif sentido_aleatorio and sentido_inverso(semente):", gd)
+
+
+    def test_fator_gancho_zero_so_sem_ganchos(self):
+        from ml.ambiente.ambiente_interno import AmbienteInterno
+        self.assertEqual(AmbienteInterno._validar_pista({"num_ganchos": 0, "fator_gancho": 0})["fator_gancho"], 0.0)
+        with self.assertRaises(ValueError):
+            AmbienteInterno._validar_pista({"num_ganchos": 1, "fator_gancho": 0})
 
 
 if __name__ == "__main__":

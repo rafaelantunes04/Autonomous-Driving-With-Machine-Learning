@@ -168,8 +168,10 @@ class AmbienteInterno(gym.Env):
 				raise ValueError("partida tem de estar em [0, 1)")
 		if "fator_gancho" in p:
 			p["fator_gancho"] = float(p["fator_gancho"])
-			if not 0.05 <= p["fator_gancho"] <= 1.0:
-				raise ValueError("fator_gancho tem de estar entre 0.05 e 1")
+			# Sem ganchos o fator não é usado (o nível 1 usa 0); com ganchos tem de estar em [0.05, 1].
+			minimo = 0.05 if p.get("num_ganchos", 0) > 0 else 0.0
+			if not minimo <= p["fator_gancho"] <= 1.0:
+				raise ValueError("fator_gancho tem de estar entre %g e 1" % minimo)
 		return p
 
 	def reset(self, *, seed=None, options=None):

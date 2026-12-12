@@ -5,7 +5,12 @@ addons/
 *.tmp.pkl
 .venv/
 .validation/
+experiencias/
 ml/pesos/*.anterior.*
 ml/pesos/*.replay.pkl
 ml/pesos/*.parcial.*
-*.uid
+
+# Dados locais de cada computador (registos de treino e resultados das avaliações)
+logs/*
+!logs/.gdignore
+resultados/

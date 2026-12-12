@@ -29,7 +29,7 @@ FONTES = (
     "ml/ambiente/ambiente_interno.py", "ml/ambiente/carro_api.py", "ml/controladores/ponte_treino.py",
     "scripts/rl/treino_rl.gd", "scripts/rl/observacao_rl.gd", "scripts/carro/carro.gd",
     "scripts/pista/pista.gd", "scripts/pista/geometria_pista.gd", "scripts/pista/gerador_pista.gd",
-    "configuracoes/pistas.json", "cenas/pista_monaco.tscn", "cenas/pista_estoril.tscn",
+    "configuracoes/pistas.json", "cenas/carro.tscn", "cenas/pista_monaco.tscn", "cenas/pista_estoril.tscn",
     "cenas/pista_silverstone.tscn",
 )
 

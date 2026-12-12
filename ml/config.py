@@ -19,16 +19,11 @@ LIMITE_PASSOS_TOTAL = 4800
 # O gerador multiplica os raios por num_pontos / 12; aqui dividem-se pelo mesmo fator, por isso
 # o comprimento fica ~igual (3080-3290 px) e os pontos extra viram curvas extra.
 # num_ganchos: curvas que voltam para trás (até ~180°, como no Mónaco); fator_gancho menor = mais fechadas.
-# Os ganchos fecham aos poucos: um salto direto para ganchos de ~180° deixava o PPO com 2% de sucesso
-# no nível 2 e o currículo a oscilar entre os níveis 1 e 2.
-# Medido no Godot 4.7.2 (100 pistas de treino por nível):
-#   viragem máxima mediana 110° -> 126° -> 143° -> 151° (o gancho do Mónaco tem 171°)
-#   pistas com curva >= 135°: 0% -> 29% -> 63% -> 81%; com curva >= 160°: 0% -> 1% -> 12% -> 27%
-#   curvas por volta 6.2 -> 8.7 -> 9.8 -> 10.2
-# Um condutor programado que abranda nas curvas completou a volta em 20/20, 19/20, 19/20 e 18/20
-# pistas (20 por nível; nos níveis 3 e 4, a melhor de 12 combinações de trajetória e velocidade
-# mínima): os níveis são percorríveis por este carro, mas os ganchos exigem abrandar até ~10-20 km/h.
-# O nível 1 gera exatamente as mesmas pistas que antes dos ganchos.
+# Os ganchos fecham aos poucos: um salto direto para ganchos fechados deixava o PPO a oscilar entre
+# os níveis 1 e 2. Nível 1 sem ganchos (fator_gancho não é usado); nível 2 com um gancho aberto.
+# Medido no Godot 4.7.2 (40 pistas por nível, seeds reservadas; maior viragem num troço de 400 px):
+#   mediana 106° -> 121° -> 130° -> 142°; máximo 136° -> 159° -> 167° -> 170° (o gancho do Mónaco tem 171°)
+# Versão 2.0 (antes desta alteração): mediana 106° -> 130° -> 140° -> 144°; máximo 136° -> 167° -> 164° -> 175°.
 NIVEIS_PISTA = {
     1: {"num_pontos": 12, "raio_min": 300.0, "raio_max": 600.0, "num_ganchos": 0, "fator_gancho": 0},
     2: {"num_pontos": 14, "raio_min": 257.0, "raio_max": 514.0, "num_ganchos": 1, "fator_gancho": 0.80},

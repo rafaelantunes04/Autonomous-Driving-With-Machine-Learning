@@ -9,12 +9,16 @@ Simplificação e reorganização das observações dos modelos.
 - Nova ordem: velocidade longitudinal, ângulo das rodas, acelerador, velocidade lateral e 7 sensores de distância, da esquerda para a direita.
 - A velocidade lateral passou a ser normalizada por 10 % da velocidade máxima (antes 50 %).
 - A avaliação passa a identificar também a cena do carro, onde estão definidos os sensores.
+- Ganchos mais suaves: o nível 2 tem um só gancho aberto, o nível 3 fica como o antigo nível 2 e o nível 4 perto do antigo nível 3 (mediana da curva mais fechada: 106°, 121°, 130° e 142°).
+- Os ficheiros `.uid` do Godot passam a ser versionados, para as cenas não mudarem de cada vez que são gravadas noutro computador.
 
 ### Removido
 - A velocidade de rotação nas observações, por ser praticamente dedutível da velocidade e do ângulo das rodas.
 
 ### Corrigido
 - O ângulo das rodas é normalizado pelo ângulo de direção definido no carro, em vez de um valor fixo de 30°.
+- A validação dos níveis aceita `fator_gancho = 0` em níveis sem ganchos (o treino falhava no nível 1).
+- `logs/` e `resultados/` voltam a ficar fora do Git.
 
 ### Compatibilidade
 - Os modelos treinados com versões anteriores não são compatíveis e têm de ser treinados de novo.
