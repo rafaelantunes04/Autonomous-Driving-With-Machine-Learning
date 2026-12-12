@@ -3,8 +3,10 @@ from unittest.mock import patch
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import numpy as np
+from ml.config import NUM_OBSERVACOES
 import torch
 from stable_baselines3 import PPO, SAC
+from stable_baselines3.common.monitor import Monitor
 from ml.modelos import Politica
 from ml.treino.treinador import COPIAS_A_MANTER, treinar, _criar_modelo, _escolher_dispositivo
 from ml.ambiente.ambiente_interno import TreinoInterrompido
@@ -86,9 +88,20 @@ class Treino(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             antigo = pathlib.Path(folder) / "episodios_ppo_mlp.csv"
             antigo.write_text("execucao,episodio\n,1\n", encoding="utf-8")
-            criar_callbacks_csv("ppo_mlp", folder)[0].csv.fechar()
+            criar_callbacks_csv("ppo_mlp", folder)[0].fechar()
             self.assertTrue(antigo.read_text(encoding="utf-8").startswith("episodio,"))
-            self.assertEqual(len(list(pathlib.Path(folder).glob("episodios_ppo_mlp.antigo-*.csv"))), 1)
+            self.assertEqual(len(list(pathlib.Path(folder).glob("anteriores/episodios_ppo_mlp_*.csv"))), 1)
+
+    def test_treino_novo_arquiva_os_csv_do_treino_anterior(self):
+        with tempfile.TemporaryDirectory() as folder:
+            criar_callbacks_csv("ppo_mlp", folder)[0].fechar()
+            p = pathlib.Path(folder) / "episodios_ppo_mlp.csv"
+            p.write_text(p.read_text(encoding="utf-8") + "linha de um treino anterior\n", encoding="utf-8")
+            criar_callbacks_csv("ppo_mlp", folder)[0].fechar()   # retomar: continua o mesmo ficheiro
+            self.assertIn("treino anterior", p.read_text(encoding="utf-8"))
+            criar_callbacks_csv("ppo_mlp", folder, novo_treino=True)[0].fechar()
+            self.assertNotIn("treino anterior", p.read_text(encoding="utf-8"))
+            self.assertEqual(len(list(pathlib.Path(folder).glob("anteriores/episodios_ppo_mlp_*.csv"))), 1)
 
     def test_ppo_grava_em_ml_pesos_e_retoma(self):
         with tempfile.TemporaryDirectory() as folder, patch("ml.treino.treinador._criar_modelo", side_effect=criar_ppo):
@@ -102,7 +115,7 @@ class Treino(unittest.TestCase):
             model = PPO.load(str(pesos / "ppo_mlp.zip"), device="cpu")
             self.assertEqual(model.num_timesteps, 16)
             politica = Politica("ppo_mlp", pesos / "ppo_mlp.zip")
-            for obs in np.random.default_rng(7).uniform(-1, 1, (30, 7)).astype(np.float32):
+            for obs in np.random.default_rng(7).uniform(-1, 1, (30, NUM_OBSERVACOES)).astype(np.float32):
                 np.testing.assert_allclose(politica.prever(obs), model.predict(obs, deterministic=True)[0], atol=1e-6)
 
     def test_recomecar_do_zero_guarda_copia_anterior(self):
@@ -133,13 +146,15 @@ class Treino(unittest.TestCase):
             config = dict(modelo="sac_mlp", passos=16, continuar=False, guardar_cada=0, seed=9)
             treinar(Ambiente(), config, folder)
             logs = pathlib.Path(folder) / "logs"
-            self.assertEqual(sorted(p.name for p in logs.iterdir()), ["episodios_sac_mlp.csv", "treino_sac_mlp.csv"])
+            self.assertEqual(sorted(p.name for p in logs.iterdir()), ["episodios_sac_mlp.csv", "trajetorias_sac_mlp.csv", "treino_sac_mlp.csv"])
             with (logs / "episodios_sac_mlp.csv").open(encoding="utf-8", newline="") as f:
                 linhas = list(csv.DictReader(f))
             self.assertGreater(len(linhas), 0)
-            treinar(Ambiente(), config, folder)   # novo treino acrescenta linhas, não substitui
+            treinar(Ambiente(), config, folder)   # novo treino: o anterior vai para logs/anteriores/
             with (logs / "episodios_sac_mlp.csv").open(encoding="utf-8", newline="") as f:
-                self.assertEqual(len(list(csv.DictReader(f))), 2 * len(linhas))
+                self.assertEqual(len(list(csv.DictReader(f))), len(linhas))
+            self.assertEqual(sorted(p.name.split("_2")[0] for p in (logs / "anteriores").iterdir()),
+                             ["episodios_sac_mlp", "trajetorias_sac_mlp", "treino_sac_mlp"])
             with (logs / "treino_sac_mlp.csv").open(encoding="utf-8", newline="") as f:
                 self.assertIn("tamanho_buffer", next(csv.DictReader(f)))
 
@@ -163,6 +178,29 @@ class Treino(unittest.TestCase):
             self.assertEqual(treino[-1]["passos_totais"], "8")
             self.assertIn("perda_politica", treino[-1])
             env.close()
+
+
+    def test_trajetorias_e_colunas_novas_do_csv(self):
+        import csv as _csv
+        from ml.treino import registos_csv
+        with tempfile.TemporaryDirectory() as folder, patch.object(registos_csv, "TRAJETORIA_CADA", 2):
+            config = dict(modelo="ppo_mlp", passos=16, continuar=False, seed=1, guardar_cada=0)
+            with patch("ml.treino.treinador._criar_modelo", side_effect=lambda env, n, p, s, d="cpu":
+                       PPO("MlpPolicy", Monitor(env, info_keywords=("seed", "is_success", "motivo")),
+                           n_steps=8, batch_size=4, n_epochs=1, seed=1, device="cpu")):
+                treinar(Ambiente(), config, folder)
+            with open(os.path.join(folder, "logs", "episodios_ppo_mlp.csv"), encoding="utf-8") as f:
+                eps = list(_csv.DictReader(f))
+            for coluna in ("tempo_real_episodio_s", "recompensa_por_passo", "taxa_parado"):
+                self.assertIn(coluna, eps[0])
+            self.assertAlmostEqual(float(eps[0]["recompensa_por_passo"]),
+                                   float(eps[0]["recompensa"]) / int(eps[0]["duracao_passos"]), places=3)
+            with open(os.path.join(folder, "logs", "trajetorias_ppo_mlp.csv"), encoding="utf-8") as f:
+                traj = list(_csv.DictReader(f))
+            self.assertTrue(traj)
+            self.assertEqual({int(t["episodio"]) % 2 for t in traj}, {0})   # só os episódios pares
+            ep2 = [t for t in traj if t["episodio"] == "2"]
+            self.assertEqual(len(ep2), int(eps[1]["duracao_passos"]))         # um passo por linha
 
 
 if __name__ == "__main__":

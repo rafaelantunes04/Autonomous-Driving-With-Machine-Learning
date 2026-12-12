@@ -36,14 +36,64 @@ class Projeto(unittest.TestCase):
         self.assertTrue((ROOT / "logs/.gdignore").is_file())
 
     def test_constantes_iguais_ao_godot(self):
-        from ml.config import FRAMES_POR_ACAO, LIMITE_PASSOS, MOTIVOS, NUM_OBSERVACOES
+        from ml.config import FRAMES_POR_ACAO, LIMITE_PASSOS_SEM_PROGRESSO, LIMITE_PASSOS_TOTAL, MOTIVOS, NUM_OBSERVACOES
         gd = (ROOT / "scripts/rl/treino_rl.gd").read_text(encoding="utf-8")
-        for nome, valor in (("FRAMES_POR_ACAO", FRAMES_POR_ACAO), ("LIMITE_PASSOS", LIMITE_PASSOS)):
+        for nome, valor in (("FRAMES_POR_ACAO", FRAMES_POR_ACAO), ("LIMITE_PASSOS_SEM_PROGRESSO", LIMITE_PASSOS_SEM_PROGRESSO),
+                            ("LIMITE_PASSOS_TOTAL", LIMITE_PASSOS_TOTAL)):
             self.assertEqual(int(re.search(r"const %s: int = (\d+)" % nome, gd).group(1)), valor)
         obs = (ROOT / "scripts/rl/observacao_rl.gd").read_text(encoding="utf-8")
         self.assertEqual(int(re.search(r"const TAMANHO: int = (\d+)", obs).group(1)), NUM_OBSERVACOES)
         nomes = [n.strip().lower() for n in re.search(r"enum Motivo \{([^}]*)\}", gd).group(1).split(",")]
         self.assertEqual(("",) + tuple(nomes[1:]), MOTIVOS)
+
+    def test_niveis_com_ganchos_chegam_ao_godot(self):
+        """Cada parâmetro dos níveis é validado no Python e existe no carro, no TreinoRL e na Pista."""
+        from ml.config import NIVEIS_PISTA
+        from ml.ambiente.ambiente_interno import AmbienteInterno, PARAMS_PISTA
+        carro = (ROOT / "scripts/carro/carro.gd").read_text(encoding="utf-8")
+        pista = (ROOT / "scripts/pista/pista.gd").read_text(encoding="utf-8")
+        api = (ROOT / "ml/ambiente/carro_api.py").read_text(encoding="utf-8")
+        for nome in PARAMS_PISTA:
+            self.assertIn("var rl_%s" % nome, carro)
+            self.assertIn('"rl_%s"' % nome, api)
+            self.assertRegex(pista, r"var %s\b" % nome)
+        anterior = None
+        for nivel, params in sorted(NIVEIS_PISTA.items()):
+            self.assertEqual(set(params), set(PARAMS_PISTA), nivel)
+            self.assertEqual(AmbienteInterno._validar_pista(params)["num_ganchos"], params["num_ganchos"])
+            if anterior is not None:   # a dificuldade nunca desce de um nível para o seguinte
+                self.assertGreaterEqual(params["num_ganchos"], anterior["num_ganchos"])
+                self.assertGreaterEqual(params["num_pontos"], anterior["num_pontos"])
+            anterior = params
+        self.assertEqual(NIVEIS_PISTA[1]["num_ganchos"], 0)   # nível 1 = pistas de sempre
+        for errado in ({"num_ganchos": -1}, {"fator_gancho": 0.0}, {"fator_gancho": 2}):
+            with self.assertRaises(ValueError):
+                AmbienteInterno._validar_pista(errado)
+
+    def test_curriculo_desce_com_janela_vazia_e_sorteia_todos_os_niveis_abaixo(self):
+        import queue, threading
+        from ml.config import JANELA_CURRICULO, PROB_NIVEL_ATUAL
+        from ml.ambiente.ambiente_interno import AmbienteInterno
+        env = AmbienteInterno(queue.Queue(), queue.Queue(), threading.Event())
+        env.reset = None   # não fala com o Godot neste teste
+        env._np_random = None
+        import numpy as np
+        env._np_random = np.random.default_rng(0)
+        # Sobe com >= 75%, desce com <= 20% e a janela recomeça vazia (não reaproveita a antiga).
+        for _ in range(JANELA_CURRICULO):
+            env.nivel_sorteado = env.nivel_atual
+            env._atualizar_curriculo(True)
+        self.assertEqual(env.nivel_atual, 2)
+        for _ in range(JANELA_CURRICULO):
+            env.nivel_sorteado = env.nivel_atual
+            env._atualizar_curriculo(False)
+        self.assertEqual(env.nivel_atual, 1)
+        self.assertEqual(len(env.janela), 0)
+        # No nível 4, os episódios fora do nível atual vão para os níveis 1, 2 e 3.
+        env.nivel_atual = 4
+        sorteios = [env._sortear_nivel() for _ in range(4000)]
+        self.assertEqual(set(sorteios), {1, 2, 3, 4})
+        self.assertAlmostEqual(sorteios.count(4) / len(sorteios), PROB_NIVEL_ATUAL, delta=0.03)
 
     def test_fontes_da_avaliacao_existem(self):
         from ml.avaliacao import FONTES
@@ -62,6 +112,24 @@ class Projeto(unittest.TestCase):
         script = (ROOT / "scripts/corrida/corrida.gd").read_text()
         for controlador in ("controlador_teclado.gd", "corrida_ppo.py", "corrida_sac.py", "corrida_ppo_lstm.py"):
             self.assertIn(controlador, script)
+
+
+    def test_pistas_reais_iguais_no_python_e_no_godot(self):
+        from ml.config import PISTAS_REAIS
+        gd = (ROOT / "scripts/rl/treino_rl.gd").read_text(encoding="utf-8")
+        lista = re.search(r"const PISTAS_REAIS: Array\[String\] = \[([^\]]*)\]", gd).group(1)
+        self.assertEqual(re.findall(r'"([^"]+)"', lista), list(PISTAS_REAIS.values()))
+        for cena in PISTAS_REAIS.values():
+            self.assertTrue((ROOT / cena.replace("res://", "")).is_file(), cena)
+        corrida = (ROOT / "scripts/corrida/corrida.gd").read_text(encoding="utf-8")
+        self.assertIn('"reais"', corrida)
+
+
+    def test_pistas_geradas_com_sentido_aleatorio(self):
+        gd = (ROOT / "scripts/pista/pista.gd").read_text(encoding="utf-8")
+        self.assertIn("@export var sentido_aleatorio: bool = true", gd)
+        self.assertIn("static func sentido_inverso(seed_: int) -> bool", gd)
+        self.assertIn("elif sentido_aleatorio and sentido_inverso(semente):", gd)
 
 
 if __name__ == "__main__":

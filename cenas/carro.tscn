@@ -31,3 +31,9 @@ target_position = Vector2(100, 150)
 
 [node name="Left_Sensor_2" type="RayCast2D" parent="." unique_id=1449231431]
 target_position = Vector2(100, -150)
+
+[node name="Right_Sensor_3" type="RayCast2D" parent="." unique_id=1873402291]
+target_position = Vector2(0, 200)
+
+[node name="Left_Sensor_3" type="RayCast2D" parent="." unique_id=1204577360]
+target_position = Vector2(0, -200)

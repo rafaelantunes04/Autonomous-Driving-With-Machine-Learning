@@ -53,11 +53,36 @@ const GRUPO_PATH := &"pista_path"
 	set(valor):
 		raio_max = valor
 		_pedir_reconstrucao()
+## Curvas em gancho (até ~180°): pontos de controlo puxados para dentro. 0 = pista normal.
+@export var num_ganchos: int = 0:
+	set(valor):
+		num_ganchos = valor
+		_pedir_reconstrucao()
+## Raio dos pontos em gancho, como fração do raio original. Menor = gancho mais fechado.
+@export_range(0.05, 1.0, 0.01) var fator_gancho: float = 0.35:
+	set(valor):
+		fator_gancho = valor
+		_pedir_reconstrucao()
 
 ## Enquanto for true, mexer em largura, num_pontos, raio_min... não agenda reconstruções.
 ## Serve para o treino (ponte_treino.py) mudar vários parâmetros de uma vez e só depois
 ## gerar a pista uma única vez: põe true, muda os parâmetros, põe false.
 var reconstrucao_suspensa: bool = false
+
+## Pistas geradas: metade é percorrida no sentido inverso (escolhido pela seed, por isso
+## reproduzível). O gerador constrói a pista à volta de um centro e, sempre no mesmo sentido,
+## dava ~80-90 % de curvas à esquerda; as curvas à direita só apareciam junto aos ganchos.
+## Invertendo metade das pistas, os modelos treinam tantas curvas à direita como à esquerda.
+@export var sentido_aleatorio: bool = true:
+	set(valor):
+		sentido_aleatorio = valor
+		_pedir_reconstrucao()
+
+## Pistas reais (avaliação final): sentido do percurso e ponto de partida, como fração da volta.
+## Só se aplicam a um Path2D (pista desenhada), nunca às pistas geradas.
+var inverter_sentido: bool = false
+var fracao_partida: float = 0.0
+var _path_real: Path2D   ## pista real carregada por usar_pista_real (não é gravada na cena)
 
 # Tudo em coordenadas locais da Pista
 var linha_central := PackedVector2Array()
@@ -106,7 +131,8 @@ func reconstruir() -> void:
 	_modo_manual = fonte != null
 	if not _modo_manual:
 		fonte = _garantir_path_gerado()
-		fonte.curve = GeradorPista.new(largura, num_pontos, raio_min, raio_max).gerar_curva(semente)
+		fonte.curve = GeradorPista.new(largura, num_pontos, raio_min, raio_max,
+				num_ganchos, fator_gancho).gerar_curva(semente)
 	_ligar_curva(fonte.curve if _modo_manual else null)
 
 	linha_central = _linha_central_de(fonte)
@@ -121,6 +147,44 @@ func reconstruir() -> void:
 	_atualizar_paredes()
 	queue_redraw()
 	pista_alterada.emit()
+
+
+## Carrega uma pista real (cena com um Path2D, ex.: res://cenas/pista_monaco.tscn) e
+## reconstrói logo. sentido = 1 (o do desenho) ou -1 (ao contrário); partida = fração da
+## volta (0 a 1) onde fica a linha de partida. Usado pela avaliação nas pistas reais.
+func usar_pista_real(cena: String, sentido: int, partida: float) -> void:
+	_remover_pista_real()
+	_path_real = (load(cena) as PackedScene).instantiate() as Path2D
+	_path_real.name = "PistaReal"
+	reconstrucao_suspensa = true
+	add_child(_path_real)   # sem owner: não é gravado na cena
+	path = _path_real
+	inverter_sentido = sentido < 0
+	fracao_partida = clampf(partida, 0.0, 1.0)
+	reconstrucao_suspensa = false
+	reconstruir()
+
+
+## Volta às pistas geradas (a pista é reconstruída a seguir, com gerar()).
+func usar_pista_gerada() -> void:
+	if _path_real == null:
+		return
+	_remover_pista_real()
+	inverter_sentido = false
+	fracao_partida = 0.0
+	_modo_manual = false
+
+
+func _remover_pista_real() -> void:
+	if _path_real == null:
+		return
+	reconstrucao_suspensa = true
+	if path == _path_real:
+		path = null
+	remove_child(_path_real)
+	_path_real.free()
+	_path_real = null
+	reconstrucao_suspensa = false
 
 
 # ------------------------------------------------------------------ Interno
@@ -141,7 +205,22 @@ func _linha_central_de(fonte: Path2D) -> PackedVector2Array:
 		var partida := fonte.get_node_or_null("Partida") as Node2D
 		if partida != null:
 			linha = _rodar_para_partida(linha, to_local(partida.global_position))
+		if inverter_sentido:
+			linha.reverse()
+		if fracao_partida > 0.0 and linha.size() > 0:
+			var k := int(round(fracao_partida * linha.size())) % linha.size()
+			linha = linha.slice(k) + linha.slice(0, k)
+	elif sentido_aleatorio and sentido_inverso(semente):
+		linha.reverse()
 	return linha
+
+
+## True se a pista gerada com esta seed é percorrida no sentido inverso (metade das seeds).
+## Usa um gerador próprio, para não depender da forma da pista.
+static func sentido_inverso(seed_: int) -> bool:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(seed_ * 2654435761 + 97)
+	return rng.randi() % 2 == 1
 
 
 func _encontrar_path() -> Path2D:

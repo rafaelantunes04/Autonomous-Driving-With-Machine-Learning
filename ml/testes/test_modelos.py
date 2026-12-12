@@ -2,6 +2,7 @@ import pathlib, sys, tempfile, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import numpy as np
+from ml.config import NUM_OBSERVACOES
 import torch
 from stable_baselines3 import PPO, SAC
 from sb3_contrib import RecurrentPPO
@@ -58,7 +59,7 @@ class Modelos(unittest.TestCase):
             path = str(pathlib.Path(folder) / "ppo_lstm")
             guardar(model, "ppo_lstm", path)
             politica = Politica("ppo_lstm", path + ".zip")
-            obs = np.ones(7, dtype=np.float32)
+            obs = np.ones(NUM_OBSERVACOES, dtype=np.float32)
             inicial = politica.prever(obs)
             for _ in range(3):
                 politica.prever(-obs)

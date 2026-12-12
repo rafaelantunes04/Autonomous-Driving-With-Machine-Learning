@@ -79,6 +79,16 @@ var estado_sensor_left: float:
 	get: return _ler_sensor($Left_Sensor)
 var estado_sensor_left_2: float:
 	get: return _ler_sensor($Left_Sensor_2)
+var estado_sensor_left_3: float:      ## raio a 90° (de lado), para ver a saída de um gancho
+	get: return _ler_sensor($Left_Sensor_3)
+var estado_sensor_right_3: float:
+	get: return _ler_sensor($Right_Sensor_3)
+
+## Velocidade de rotação do carro (rad/s, positivo = a virar para a direita), medida no último tick.
+var velocidade_rotacao: float = 0.0
+## Acelerador efetivo (suavizado), de -1 (trava/marcha-atrás) a +1. Só leitura.
+var acelerador_efetivo: float:
+	get: return _acelerador
 
 
 ## Velocidade total (qualquer direção) em km/h.
@@ -152,12 +162,22 @@ func _treino() -> TreinoRL:
 var rl_num_pontos: int = 12
 var rl_raio_min: float = 300.0
 var rl_raio_max: float = 600.0
+var rl_num_ganchos: int = 0
+var rl_fator_gancho: float = 0.35
+var rl_pista_real: int = -1        ## índice em TreinoRL.PISTAS_REAIS; -1 = pista gerada
+var rl_sentido: int = 1            ## pistas reais: 1 = sentido do desenho, -1 = ao contrário
+var rl_partida: float = 0.0        ## pistas reais: ponto de partida, fração da volta (0 a 1)
 
 var rl_reset: int = 0:                 ## escrever uma seed = nova pista + recomeçar o episódio
 	set(seed_):
 		var t := _treino()
-		if t != null:
-			t.reiniciar_com_nivel(seed_, rl_num_pontos, rl_raio_min, rl_raio_max)
+		if t == null:
+			return
+		if rl_pista_real >= 0:
+			t.reiniciar_pista_real(rl_pista_real, rl_sentido, rl_partida)
+		else:
+			t.reiniciar_com_nivel(seed_, rl_num_pontos, rl_raio_min, rl_raio_max,
+					rl_num_ganchos, rl_fator_gancho)
 var rl_avaliar: bool = false:          ## escrever true = fechar o passo (calcula recompensa/fim)
 	set(_v):
 		var t := _treino()
@@ -179,19 +199,27 @@ var rl_batidas: int:
 var rl_progresso_fracao: float:
 	get:
 		return _treino_rl.progresso_fracao() if _treino_rl != null else 0.0
+var rl_pos_x: float:                   ## posição do carro (px, coordenadas globais), para as trajetórias
+	get: return global_position.x
+var rl_pos_y: float:
+	get: return global_position.y
+var rl_limite_passos: int:             ## limite de segurança do episódio atual (cresce nas pistas longas)
+	get: return _treino_rl.limite_total if _treino_rl != null else TreinoRL.LIMITE_PASSOS_TOTAL
 var rl_tempo_simulado: float:
 	get: return _treino_rl.passos * TreinoRL.FRAMES_POR_ACAO / 60.0 if _treino_rl != null else 0.0
-var rl_motivo: int:                    ## ver TreinoRL.Motivo: 0 nenhum, 1 batida, 2 volta, 3 tempo
+var rl_motivo: int:                    ## ver TreinoRL.Motivo: 0 nenhum, 1 batida, 2 volta, 3 tempo, 4 parado
 	get: return _treino_rl.motivo if _treino_rl != null else 0
 
 
 func _physics_process(delta: float) -> void:
+	var rot_antes := rotation
 	velocity += _calcular_aceleracao(delta) * delta
 	_calcular_direcao(delta)
 	velocity = velocity.limit_length(velocidade_max)
 
 	var vel_antes := velocity
 	move_and_slide()
+	velocidade_rotacao = angle_difference(rot_antes, rotation) / delta
 
 	_detetar_colisoes(vel_antes, delta)
 
@@ -265,6 +293,7 @@ func reiniciar(nova_posicao: Vector2, nova_rotacao: float) -> void:
 	global_position = nova_posicao
 	global_rotation = nova_rotacao
 	velocity = Vector2.ZERO
+	velocidade_rotacao = 0.0
 	_acelerador = 0.0
 	direcao_rodas = 0.0
 	input_acel = 0.0

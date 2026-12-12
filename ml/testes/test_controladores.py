@@ -4,14 +4,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import numpy as np
 import torch
-from ml.config import FRAMES_POR_ACAO, MODELOS, ficheiro_pesos
+from ml.config import FRAMES_POR_ACAO, MODELOS, NUM_OBSERVACOES, ficheiro_pesos
+from ml.modelos import carregar_modelo
 from ml.ambiente.carro_api import CarroAPI, CarroTreinoAPI
 from ml.testes.ambiente_falso import NoFalso
 
 torch.set_num_threads(1)
 
-CARRO = dict(estado_obs_0=.5, estado_obs_1=-.25, estado_obs_2=.1, estado_obs_3=.2,
-             estado_obs_4=.3, estado_obs_5=.4, estado_obs_6=.5,
+OBS = [.5, -.25, .1, .2, .3, .4, .5, .05, -.1, .7, .3, .35]   # ordem de scripts/rl/observacao_rl.gd
+CARRO = dict({"estado_obs_%d" % i: v for i, v in enumerate(OBS)},
              input_acel=0.0, input_dir=0.0, episodio_id=1)
 
 # modelo -> módulo/classe do controlador de corrida (ml/controladores/)
@@ -53,14 +54,32 @@ class Controladores(unittest.TestCase):
         self.assertEqual(set(CONTROLADORES), set(MODELOS))
 
     def test_observacao_tem_a_ordem_do_godot(self):
-        self.assertEqual(CarroAPI(NoFalso(**CARRO)).observacao(), [.5, -.25, .1, .2, .3, .4, .5])
+        self.assertEqual(len(OBS), NUM_OBSERVACOES)
+        self.assertEqual(CarroAPI(NoFalso(**CARRO)).observacao(), OBS)
 
     def test_resultado_do_treino_usa_a_mesma_observacao(self):
         no = NoFalso(**CARRO, rl_motivo=1, rl_recompensa=2.0, rl_batidas=1, rl_progresso_fracao=.3,
-                     rl_tempo_simulado=1.5, rl_terminado=True)
+                     rl_tempo_simulado=1.5, rl_terminado=True, rl_pos_x=10.0, rl_pos_y=-20.0,
+                     estado_velocidade_kmh=42.0, rl_limite_passos=4800)
         r = CarroTreinoAPI(no).resultado()
         self.assertEqual(r["obs"], CarroAPI(no).observacao())
         self.assertEqual((r["motivo"], r["batidas"], r["terminado"]), ("batida", 1, True))
+        self.assertEqual((r["x"], r["y"], r["velocidade_kmh"]), (10.0, -20.0, 42.0))
+        no.p["rl_motivo"] = 4
+        self.assertEqual(CarroTreinoAPI(no).resultado()["motivo"], "parado")
+
+    def test_modelo_antigo_e_recusado_com_mensagem_clara(self):
+        from stable_baselines3 import PPO
+        import gymnasium as gym
+        from ml.modelos import Politica, guardar
+
+        class Antigo(gym.Env):   # 7 observações, como antes
+            observation_space = gym.spaces.Box(-1, 1, (7,), dtype=np.float32)
+            action_space = gym.spaces.Box(-1, 1, (2,), dtype=np.float32)
+        with tempfile.TemporaryDirectory() as pasta:
+            guardar(PPO("MlpPolicy", Antigo(), n_steps=8, batch_size=4, device="cpu"), "ppo_mlp", pasta + "/ppo_mlp")
+            with self.assertRaisesRegex(ValueError, "treinado de novo"):
+                Politica("ppo_mlp", pasta + "/ppo_mlp.zip")
 
     def test_sem_modelo_nao_faz_nada(self):
         for nome, modulo_nome in CONTROLADORES.items():
@@ -80,6 +99,8 @@ class Controladores(unittest.TestCase):
             if not pathlib.Path(ficheiro_pesos(nome)).is_file():
                 continue
             with self.subTest(modelo=nome):
+                if carregar_modelo(nome, ficheiro_pesos(nome)).observation_space.shape != (NUM_OBSERVACOES,):
+                    self.skipTest("ml/pesos/%s.zip é de antes das observações novas: treinar de novo" % nome)
                 no = NoFalso(**CARRO)
                 _, ctl = criar_controlador(nome, no)
                 self.assertIsNotNone(ctl.modelo)

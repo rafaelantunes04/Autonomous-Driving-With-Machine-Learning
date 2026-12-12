@@ -16,6 +16,8 @@ SENSORES = {
 	"frente": 4,
 	"direita": 5,
 	"direita_2": 6,
+	"esquerda_3": 10,
+	"direita_3": 11,
 }
 
 
@@ -106,6 +108,11 @@ class CarroTreinoAPI(CarroAPI):
 		self._escrever("rl_num_pontos", int(p.get("num_pontos", 12)))
 		self._escrever("rl_raio_min", float(p.get("raio_min", 300.0)))
 		self._escrever("rl_raio_max", float(p.get("raio_max", 600.0)))
+		self._escrever("rl_num_ganchos", int(p.get("num_ganchos", 0)))
+		self._escrever("rl_fator_gancho", float(p.get("fator_gancho", 0.35)))
+		self._escrever("rl_pista_real", int(p.get("pista_real", -1)))   # -1 = pista gerada
+		self._escrever("rl_sentido", int(p.get("sentido", 1)))
+		self._escrever("rl_partida", float(p.get("partida", 0.0)))
 		self._escrever("rl_reset", int(seed))
 
 	def congelar(self, congelado):
@@ -129,6 +136,10 @@ class CarroTreinoAPI(CarroAPI):
 			"batidas": int(self._ler("rl_batidas")),
 			"progresso_fracao": self._ler("rl_progresso_fracao"),
 			"tempo_simulado_s": self._ler("rl_tempo_simulado"),
+			"x": self._ler("rl_pos_x"),
+			"y": self._ler("rl_pos_y"),
+			"velocidade_kmh": self._ler("estado_velocidade_kmh"),
+			"limite_passos": int(self._ler("rl_limite_passos")),
 			"terminado": bool(self._ler("rl_terminado")),
 			"motivo": MOTIVOS[motivo] if 0 <= motivo < len(MOTIVOS) else "",
 		}

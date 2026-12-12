@@ -13,13 +13,16 @@ from ml.config import (
 	LIMIAR_SUBIR_NIVEL,
 	NIVEIS_PISTA,
 	NUM_ACOES,
+	NUM_OBSERVACOES,
+	PISTAS_REAIS,
 	PROB_NIVEL_ATUAL,
 	SEED_RESERVADA,
 	TEMPO,
 	VOLTA,
 )
 
-PARAMS_PISTA = ("num_pontos", "raio_min", "raio_max")
+PARAMS_PISTA = ("num_pontos", "raio_min", "raio_max", "num_ganchos", "fator_gancho")
+PARAMS_PISTA_REAL = ("pista_real", "sentido", "partida")   # avaliação final nas pistas reais
 
 
 class TreinoInterrompido(Exception):
@@ -41,15 +44,16 @@ class AmbienteInterno(gym.Env):
 		self.nivel_sorteado = 1
 		self.nivel_inicio_episodio = 1
 		self.janela = deque(maxlen=JANELA_CURRICULO)
-		self.historico_janelas = {}
 		self.janelas_fine_tuning = {n: deque(maxlen=JANELA_CURRICULO) for n in (1, 2, 3, 4)}
 		self.modo_fine_tuning = False
 		self.concluiu_nivel_4 = False
 
 		self.action_space = spaces.Box(-1.0, 1.0, shape=(NUM_ACOES,), dtype=np.float32)
+		# Ordem em scripts/rl/observacao_rl.gd: velocidade, rodas, 5 raycasts, velocidade lateral,
+		# rotação, acelerador, 2 raycasts laterais. Os raycasts vão de 0 a 1; o resto de -1 a 1.
 		self.observation_space = spaces.Box(
-			low=np.array([-1, -1, 0, 0, 0, 0, 0], dtype=np.float32),
-			high=np.array([1, 1, 1, 1, 1, 1, 1], dtype=np.float32),
+			low=np.array([-1, -1, 0, 0, 0, 0, 0, -1, -1, -1, 0, 0], dtype=np.float32),
+			high=np.ones(NUM_OBSERVACOES, dtype=np.float32),
 			dtype=np.float32,
 		)
 
@@ -88,7 +92,8 @@ class AmbienteInterno(gym.Env):
 			return 1
 		if self.np_random.random() < PROB_NIVEL_ATUAL:
 			return self.nivel_atual
-		return self.nivel_atual - 1
+		# Os restantes 15% repartidos por TODOS os níveis abaixo (o nível 1 nunca desaparece).
+		return int(self.np_random.integers(1, self.nivel_atual))
 
 	def _atualizar_curriculo(self, sucesso: bool):
 		if not self.usar_curriculo:
@@ -112,7 +117,6 @@ class AmbienteInterno(gym.Env):
 
 		# Secção 6: Subir de nível (>= 75%)
 		if taxa >= LIMIAR_SUBIR_NIVEL:
-			self.historico_janelas[self.nivel_atual] = list(self.janela)
 			if self.nivel_atual < 4:
 				self.nivel_atual += 1
 				self.janela.clear()
@@ -122,22 +126,18 @@ class AmbienteInterno(gym.Env):
 				self.concluiu_nivel_4 = True
 
 		# Secção 7: Descer de nível (<= 20%)
+		# Secção 7: Descer de nível (<= 20%). A janela começa vazia: reaproveitar resultados
+		# antigos (de quando tinha >= 75%) fazia o modelo voltar a subir logo a seguir.
 		elif taxa <= LIMIAR_DESCER_NIVEL and self.nivel_atual > 1:
 			self.nivel_atual -= 1
-			guardada = self.historico_janelas.get(self.nivel_atual, [])
-			metade_recente = guardada[-(JANELA_CURRICULO // 2):]
-			self.janela = deque(metade_recente, maxlen=JANELA_CURRICULO)
-			print(
-				f"[curriculo] Desceu para o Nível {self.nivel_atual} (taxa: {taxa:.1%}) | "
-				f"Janela recuperada com {len(self.janela)} episódios",
-				flush=True,
-			)
+			self.janela.clear()
+			print(f"[curriculo] Desceu para o Nível {self.nivel_atual} (taxa: {taxa:.1%})", flush=True)
 
 	@staticmethod
 	def _validar_pista(params):
-		desconhecidos = set(params) - set(PARAMS_PISTA)
+		desconhecidos = set(params) - set(PARAMS_PISTA) - set(PARAMS_PISTA_REAL)
 		if desconhecidos:
-			raise ValueError("Parâmetros de pista desconhecidos: %s (válidos: %s)" % (sorted(desconhecidos), PARAMS_PISTA))
+			raise ValueError("Parâmetros de pista desconhecidos: %s (válidos: %s)" % (sorted(desconhecidos), PARAMS_PISTA + PARAMS_PISTA_REAL))
 		p = {k: v for k, v in params.items() if v is not None}
 		if "num_pontos" in p:
 			p["num_pontos"] = int(p["num_pontos"])
@@ -150,6 +150,26 @@ class AmbienteInterno(gym.Env):
 					raise ValueError("%s tem de ser > 0" % k)
 		if "raio_min" in p and "raio_max" in p and p["raio_max"] < p["raio_min"]:
 			raise ValueError("raio_max (%s) < raio_min (%s)" % (p["raio_max"], p["raio_min"]))
+		if "num_ganchos" in p:
+			p["num_ganchos"] = int(p["num_ganchos"])
+			if p["num_ganchos"] < 0:
+				raise ValueError("num_ganchos tem de ser >= 0")
+		if "pista_real" in p:
+			p["pista_real"] = int(p["pista_real"])
+			if not -1 <= p["pista_real"] < len(PISTAS_REAIS):
+				raise ValueError("pista_real tem de ser -1 (pista gerada) ou 0..%d" % (len(PISTAS_REAIS) - 1))
+		if "sentido" in p:
+			p["sentido"] = int(p["sentido"])
+			if p["sentido"] not in (1, -1):
+				raise ValueError("sentido tem de ser 1 ou -1")
+		if "partida" in p:
+			p["partida"] = float(p["partida"])
+			if not 0.0 <= p["partida"] < 1.0:
+				raise ValueError("partida tem de estar em [0, 1)")
+		if "fator_gancho" in p:
+			p["fator_gancho"] = float(p["fator_gancho"])
+			if not 0.05 <= p["fator_gancho"] <= 1.0:
+				raise ValueError("fator_gancho tem de estar entre 0.05 e 1")
 		return p
 
 	def reset(self, *, seed=None, options=None):
@@ -189,6 +209,8 @@ class AmbienteInterno(gym.Env):
 		res["nivel_pista"] = self.nivel_sorteado
 		res["nivel_episodio"] = self.nivel_inicio_episodio
 		res["taxa_sucesso_nivel"] = round(self.taxa_sucesso_atual(), 4)
+		res["janela_n"] = len(self.janelas_fine_tuning[self.nivel_sorteado] if self.modo_fine_tuning else self.janela)
+		res["fase"] = "fine_tuning" if self.modo_fine_tuning else ("curriculo" if self.usar_curriculo else "avaliacao")
 
 		obs = np.asarray(res["obs"], dtype=np.float32)
 		truncado = res["terminado"] and res["motivo"] == TEMPO

@@ -51,7 +51,7 @@ def _criar_modelo(env, nome_modelo, pasta, seed=42, dispositivo="auto"):
 	env = Monitor(
 		env,
 		filename=None,
-		info_keywords=("seed", "is_success", "motivo", "nivel_pista", "nivel_episodio", "taxa_sucesso_nivel"),
+		info_keywords=("seed", "is_success", "motivo"),   # o currículo vai para o CSV a partir do info de cada passo
 	)
 
 	print(f"[treinador] Modelo: {nome_modelo} | Dispositivo: {dispositivo.upper()}", flush=True)
@@ -168,6 +168,7 @@ def treinar(env, config, pasta):
 	destino = os.path.join(pasta_pesos(projeto), nome)
 	destino_ft = os.path.join(pasta_pesos(projeto), nome + "_fine_tuned")
 	modelo = None
+	callbacks, callbacks_ft = [], []
 
 	try:
 		modelo = _criar_modelo(env, nome, str(projeto), config.get("seed", 42), config.get("dispositivo", "auto"))
@@ -176,7 +177,7 @@ def treinar(env, config, pasta):
 		provisorio = not config["continuar"] and os.path.isfile(destino + ".zip")
 		gravacao = destino + ".parcial." + _carimbo() if provisorio else destino
 
-		callbacks = criar_callbacks_csv(nome, pasta_logs(str(projeto)))
+		callbacks = criar_callbacks_csv(nome, pasta_logs(str(projeto)), novo_treino=not config["continuar"])
 		callbacks.append(_criar_callback_curriculo(env))
 		if config["guardar_cada"]:
 			callbacks.append(_criar_callback_guardar(nome, gravacao, config["guardar_cada"]))
@@ -210,7 +211,9 @@ def treinar(env, config, pasta):
 		if getattr(env, "concluiu_nivel_4", False):
 			print(f"[treinador] A iniciar fine-tuning ({PASSOS_FINE_TUNING} passos, 25% por nível)...", flush=True)
 			env.ativar_fine_tuning()
-			callbacks_ft = criar_callbacks_csv(nome, pasta_logs(str(projeto)))
+			anterior = callbacks[0]   # EpisodiosCSV do currículo: o fine-tuning continua a numeração e o relógio
+			callbacks_ft = criar_callbacks_csv(nome, pasta_logs(str(projeto)),
+				episodio_inicial=anterior.episodio, inicio=anterior.inicio)
 			if config["guardar_cada"]:
 				callbacks_ft.append(_criar_callback_guardar(nome, destino_ft, config["guardar_cada"]))
 
@@ -225,6 +228,9 @@ def treinar(env, config, pasta):
 			print("[treinador] Fine-tuning concluído e guardado em:", destino_ft, flush=True)
 
 	finally:
+		for callback in callbacks + callbacks_ft:
+			if hasattr(callback, "fechar"):
+				callback.fechar()   # um treino interrompido não chama _on_training_end
 		if modelo is not None:
 			modelo.get_env().close()
 
