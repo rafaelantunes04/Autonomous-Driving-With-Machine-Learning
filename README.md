@@ -229,5 +229,4 @@ Os testes verificam o treino, a retoma, os registos, a avaliação e a coerênci
 
 ## Dados de terceiros
 
-- **Silverstone**: linha central do [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database) (Technical University of Munich, licença LGPL-3.0, derivada de dados do OpenStreetMap), convertida para a escala do simulador.
 - **Bibliotecas**: [Godot Engine](https://godotengine.org), [py4godot](https://github.com/niklas2902/py4godot), [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3), [SB3-Contrib](https://github.com/Stable-Baselines-Team/stable-baselines3-contrib), [Gymnasium](https://gymnasium.farama.org) e [PyTorch](https://pytorch.org).
