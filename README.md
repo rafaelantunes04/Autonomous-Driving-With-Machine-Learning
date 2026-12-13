@@ -35,6 +35,8 @@ Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda
 
 ## Funcionalidades
 
+![Pistas geradas nos 4 níveis e os circuitos reais do Mónaco, Estoril e Silverstone](docs/imagens/pistas.png)
+
 - **Pistas procedimentais reproduzíveis** a partir de uma seed, com ganchos (curvas muito fechadas) e 4 níveis de dificuldade graduais. Metade das pistas é percorrida no sentido inverso, para haver tantas curvas à esquerda como à direita.
 - **Aprendizagem curricular**: janela de 50 episódios; sobe de nível com ≥ 75 % de voltas concluídas e desce com ≤ 20 %; 85 % das pistas do nível atual e 15 % de revisão dos níveis abaixo. Depois do nível 4 há uma fase de **ajuste fino** de 50 000 passos com os 4 níveis sorteados por igual.
 - **12 observações normalizadas**: velocidade longitudinal e lateral, ângulo das rodas, rotação, acelerador e 7 sensores de distância (RayCast2D). **2 ações contínuas**: acelerador/travão e direção.
@@ -65,6 +67,8 @@ Avaliação determinística dos modelos da versão A, todos treinados com as mes
 | PPO-LSTM | 0 | 6 · 67,6 s | 10 · 155,6 s |
 | PPO-MLP | 0 | 0 | 7 · 159,9 s |
 
+![Taxa de voltas concluídas por nível no conjunto de teste, versão A](docs/imagens/teste_por_nivel.png)
+
 - **O SAC completa o currículo e generaliza** para os três circuitos reais, que nunca viu no treino.
 - **Os dois PPO ficam pelo nível 2.** Falham nos ganchos e nas curvas em S, e no Mónaco não completam nenhuma volta.
 - **O ajuste fino** não altera a taxa de conclusão do SAC de forma significativa, mas torna as voltas nos circuitos reais 11 a 14 % mais rápidas.
@@ -84,7 +88,9 @@ O projeto tem duas versões do treino, avaliadas com o mesmo protocolo:
 
 **Porquê duas versões.** Na versão A, os agentes PPO ficavam presos entre os níveis 1 e 2, onde aparecem os primeiros ganchos. A versão B tentou resolver isto com um currículo mais gradual e com observações mais simples.
 
-**Comparação.** Os circuitos reais e o nível 1 são iguais nas duas versões, por isso é aí que a comparação é direta:
+![Taxa de voltas concluídas das versões A e B na validação, no teste e nos circuitos reais](docs/imagens/comparacao_versoes.png)
+
+Nos níveis 2 a 4 as pistas são diferentes nas duas versões (a versão B tem ganchos mais suaves), por isso a validação e o teste não são uma comparação direta. **Comparação direta:** os circuitos reais e o nível 1 são iguais nas duas versões:
 
 | Modelo | Circuitos reais (A / B) | Nível 1, teste (A / B) |
 |---|---|---|
@@ -238,7 +244,7 @@ Cada execução cria `resultados/<conjunto>/<data-hora>/` com:
 │   ├── modelos.py    Gravação, carregamento e inferência
 │   └── config.py     Configuração partilhada: níveis, hiperparâmetros, limites e seeds
 ├── configuracoes/    Seeds reservadas para validação e teste
-├── docs/             Protocolo de avaliação, resultados das duas versões e proposta do projeto
+├── docs/             Protocolo de avaliação, resultados das duas versões, imagens do README e proposta do projeto
 ├── logs/             Registos de treino (fora do Git)
 └── resultados/       Resultados das avaliações (fora do Git)
 ```
