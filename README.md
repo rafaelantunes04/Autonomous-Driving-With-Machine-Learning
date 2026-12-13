@@ -3,6 +3,7 @@
 [![Godot](https://img.shields.io/badge/Godot-4.7.2-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
 [![Python](https://img.shields.io/badge/Python-3.14-3776ab?logo=python&logoColor=white)](https://www.python.org)
 [![Stable-Baselines3](https://img.shields.io/badge/Stable--Baselines3-2.9.2-orange)](https://github.com/DLR-RM/stable-baselines3)
+[![Testes](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/actions/workflows/testes.yml/badge.svg?branch=master)](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/actions/workflows/testes.yml)
 [![Licença: MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-green.svg)](LICENSE)
 
 Simulador de corridas 2D em **Godot 4.7** onde três agentes de aprendizagem por reforço aprendem a conduzir um carro com controlo contínuo de aceleração e direção: **PPO-MLP**, **SAC-MLP** e **PPO-LSTM** (Stable-Baselines3 e SB3-Contrib). O Python corre dentro do motor de jogo através do **py4godot**, e a física, as observações e a recompensa são iguais para os três modelos.
@@ -261,7 +262,7 @@ Cada execução cria `resultados/<conjunto>/<data-hora>/` com:
 & ".\addons\py4godot\cpython-3.14.4-windows64\python\python.exe" -s -B -m unittest discover -s ml/testes -v
 ```
 
-Os testes verificam o treino, a retoma, os registos, a avaliação e a coerência entre as constantes do Python e do GDScript, usando um ambiente falso. Não provam que um agente conduz bem: isso é medido na avaliação.
+Os testes verificam o treino, a retoma, os registos, a avaliação e a coerência entre as constantes do Python e do GDScript, usando um ambiente falso. Correm também automaticamente no GitHub (GitHub Actions) a cada push e pull request, em Linux com Python 3.14 e PyTorch em CPU; o resultado aparece no selo **Testes** no topo deste README. Não provam que um agente conduz bem: isso é medido na avaliação.
 
 ## Limitações
 
