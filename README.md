@@ -11,7 +11,7 @@ Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda
 
 **Autores:** Rafael Antunes · Bruno Vicente · Lucas Galveias · Gabriel Souza
 
-> **Este branch tem a versão B (2.1) do projeto:** 11 observações e um currículo com ganchos mais suaves. A versão principal, a versão A (2.0), está no branch [`main`](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/tree/main) e na etiqueta [`v2.0.0`](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/tree/v2.0.0). As duas versões são comparadas no relatório, e os resultados de ambas estão em `docs/resultados/` no `main`.
+> **Este branch tem a versão B (2.1) do projeto:** 11 observações e um currículo com ganchos mais suaves. A versão principal, a versão A (2.0), está no branch [`master`](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/tree/master) e na etiqueta [`v2.0.0`](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/tree/v2.0.0). As duas versões são comparadas no relatório, e os resultados de ambas estão em `docs/resultados/` no `master`.
 
 ---
 
