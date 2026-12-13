@@ -11,6 +11,8 @@ Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda
 
 **Autores:** Rafael Antunes · Bruno Vicente · Lucas Galveias · Gabriel Souza
 
+> **Este branch tem a versão B (2.1) do projeto:** 11 observações e um currículo com ganchos mais suaves. A versão principal, a versão A (2.0), está no branch [`main`](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/tree/main) e na etiqueta [`v2.0.0`](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/tree/v2.0.0). As duas versões são comparadas no relatório, e os resultados de ambas estão em `docs/resultados/` no `main`.
+
 ---
 
 ## Índice
@@ -44,29 +46,38 @@ Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda
 
 ## Resultados
 
-Avaliação determinística dos modelos finais, todos treinados com as mesmas regras (até 300 000 passos de currículo, mais 50 000 de ajuste fino no SAC).
+Avaliação determinística dos modelos da **versão B (2.1)**, treinados com as mesmas regras (até 300 000 passos de currículo, mais 50 000 de ajuste fino no SAC).
 
 **Taxa de voltas concluídas**
 
 | Modelo | Validação (40 pistas) | Teste (120 pistas) | Circuitos reais (30 tentativas) |
 |---|---|---|---|
-| SAC-MLP | 92,5 % | 95,0 % | 100 % |
-| SAC-MLP (ajuste fino) | 90,0 % | 92,5 % | 100 % |
-| PPO-LSTM | 30,0 % | 24,2 % | 53,3 % |
-| PPO-MLP | 25,0 % | 23,3 % | 23,3 % |
+| SAC-MLP | 95,0 % | 91,7 % | 83,3 % |
+| SAC-MLP (ajuste fino) | 92,5 % | 90,0 % | 100 % |
+| PPO-MLP | 10,0 % | 17,5 % | 16,7 % |
+| PPO-LSTM | 0 % | 5,8 % | 0 % |
 
 **Circuitos reais — voltas concluídas (em 10, por circuito) e tempo médio simulado**
 
 | Modelo | Mónaco | Estoril | Silverstone |
 |---|---|---|---|
-| SAC-MLP (ajuste fino) | 10 · 105,8 s | 10 · 78,0 s | 10 · 176,3 s |
-| SAC-MLP | 10 · 121,8 s | 10 · 87,4 s | 10 · 205,5 s |
-| PPO-LSTM | 0 | 6 · 67,6 s | 10 · 155,6 s |
-| PPO-MLP | 0 | 0 | 7 · 159,9 s |
+| SAC-MLP (ajuste fino) | 10 · 131,5 s | 10 · 95,7 s | 10 · 226,2 s |
+| SAC-MLP | 5 · 123,0 s | 10 · 91,4 s | 10 · 208,5 s |
+| PPO-MLP | 0 | 0 | 5 · 234,8 s |
+| PPO-LSTM | 0 | 0 | 0 |
 
-- **O SAC completa o currículo e generaliza** para os três circuitos reais, que nunca viu no treino.
-- **Os dois PPO ficam pelo nível 2.** Falham nos ganchos e nas curvas em S, e no Mónaco não completam nenhuma volta.
-- **O ajuste fino** não altera a taxa de conclusão do SAC de forma significativa, mas torna as voltas nos circuitos reais 11 a 14 % mais rápidas.
+**Comparação com a versão A (2.0).** Nas pistas que são iguais nas duas versões (os circuitos reais e o nível 1), a versão A tem resultados iguais ou melhores com todos os modelos:
+
+| Modelo | Circuitos reais (A / B) | Nível 1, teste (A / B) |
+|---|---|---|
+| SAC-MLP (ajuste fino) | 100 % / 100 % (A 18–22 % mais rápida) | 100 % / 100 % |
+| SAC-MLP | 100 % / 83,3 % | 100 % / 100 % |
+| PPO-MLP | 23,3 % / 16,7 % | 73,3 % / 40,0 % |
+| PPO-LSTM | 53,3 % / 0 % | 90,0 % / 20,0 % |
+
+- O currículo mais gradual ajudou durante o treino: a PPO-LSTM chegou ao nível 3, o que nenhum PPO da versão A conseguiu. Mas oscilou e terminou o treino de volta ao nível 1, e o modelo final é o pior das duas versões.
+- O SAC da versão B falha no gancho do Mónaco (171°) quando o circuito é percorrido no sentido normal.
+- As observações e os níveis mudaram ao mesmo tempo, por isso as diferenças não podem ser atribuídas a uma só destas alterações.
 
 Cada configuração corresponde a **um único treino**, por isso diferenças de poucos pontos percentuais não são conclusivas. O protocolo completo está em [`docs/avaliacao.md`](docs/avaliacao.md).
 
@@ -231,12 +242,13 @@ Os testes verificam o treino, a retoma, os registos, a avaliação e a coerênci
 ## Limitações
 
 - Cada modelo foi treinado uma única vez (seed 42). A variabilidade entre treinos não está medida.
-- O SAC completou o currículo em cerca de 128 000 passos; os PPO usaram os 300 000 sem o completar. A comparação é feita com o mesmo limite de passos, não com a mesma quantidade de experiência útil.
+- O SAC completou o currículo em cerca de 91 000 passos; os PPO usaram os 300 000 sem o completar. A comparação é feita com o mesmo limite de passos, não com a mesma quantidade de experiência útil.
 - As tentativas nos circuitos reais vêm de apenas três circuitos e não são independentes entre si.
 - A física é 2D e simplificada, e não há outros carros durante o treino.
 
 ## Dados de terceiros
 
+- **Silverstone**: linha central do [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database) (Technical University of Munich, licença LGPL-3.0, derivada de dados do OpenStreetMap), convertida para a escala do simulador.
 - **Bibliotecas**: [Godot Engine](https://godotengine.org), [py4godot](https://github.com/niklas2902/py4godot), [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3), [SB3-Contrib](https://github.com/Stable-Baselines-Team/stable-baselines3-contrib), [Gymnasium](https://gymnasium.farama.org) e [PyTorch](https://pytorch.org).
 
 ## Licença

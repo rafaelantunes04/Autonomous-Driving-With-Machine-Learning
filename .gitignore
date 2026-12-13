@@ -13,4 +13,4 @@ ml/pesos/*.parcial.*
 # Dados locais de cada computador (registos de treino e resultados das avaliações)
 logs/*
 !logs/.gdignore
-resultados/
+/resultados/
