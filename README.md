@@ -30,6 +30,7 @@ Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda
 - [Utilização](#utilização)
 - [Treino](#treino)
 - [Avaliação](#avaliação)
+- [Arquitetura](#arquitetura)
 - [Estrutura do projeto](#estrutura-do-projeto)
 - [Testes](#testes)
 - [Limitações](#limitações)
@@ -228,6 +229,57 @@ Cada execução cria `resultados/<conjunto>/<data-hora>/` com:
 | `<conjunto>_<data-hora>_trajetorias.csv` | Posição, comandos e velocidade em cada passo |
 | `<conjunto>_<data-hora>_resumo.json` | Taxas e médias por modelo: global, por nível ou por circuito |
 | `modelos/` | Cópia dos modelos avaliados |
+
+## Arquitetura
+
+O simulador e os modelos correm no mesmo processo. O Godot trata da física, das pistas, das observações e da recompensa, em GDScript. O Python corre dentro do Godot através do **py4godot**: cada carro controlado por um modelo tem um nó Python, que comunica com o carro através da `carro_api.py`.
+
+```mermaid
+flowchart TB
+    subgraph GD["Godot 4.7 — GDScript"]
+        corrida["<b>corrida.gd</b><br/>corrida, treino e avaliação"]
+        pista["<b>pista.gd · gerador_pista.gd</b><br/>pistas geradas e circuitos reais"]
+        carro["<b>carro.gd</b><br/>física e 7 sensores RayCast2D"]
+        rl["<b>observacao_rl.gd · treino_rl.gd</b><br/>12 observações, recompensa e fim do episódio"]
+        hud["<b>hud.gd</b><br/>classificação em tempo real"]
+    end
+
+    subgraph PY["Nós Python dentro do Godot — py4godot"]
+        ponte["<b>ponte_treino.py</b><br/>treino e avaliação"]
+        ctrl["<b>corrida_*.py</b><br/>um controlador por carro"]
+    end
+
+    subgraph TH["Thread Python"]
+        env["<b>ambiente_interno.py</b><br/>ambiente Gymnasium e currículo"]
+        treino["<b>treinador.py</b><br/>treino e ajuste fino"]
+        aval["<b>avaliacao.py</b><br/>validação, teste e circuitos reais"]
+    end
+
+    sb3["<b>Stable-Baselines3 · SB3-Contrib</b><br/>PPO, SAC e RecurrentPPO"]
+    pesos[("ml/pesos/")]
+    saidas[("logs/ · resultados/")]
+
+    corrida --> pista
+    corrida -->|cria os carros| carro
+    corrida --> hud
+    carro --> rl
+    carro <-->|"carro_api.py: estado e comandos"| ponte
+    carro <-->|carro_api.py| ctrl
+    ponte <-->|filas de mensagens| env
+    env --> treino
+    env --> aval
+    treino --> sb3
+    treino --> pesos
+    treino --> saidas
+    pesos --> aval
+    aval --> saidas
+    pesos -->|modelos.py| ctrl
+```
+
+- **Treino:** a `corrida.gd` cria um carro com o nó `ponte_treino.py`. A ponte corre o Stable-Baselines3 numa thread à parte. Em cada passo, recebe a ação por uma fila, deixa o carro andar 4 ticks de física e devolve a observação, a recompensa e o fim do episódio, calculados no GDScript. O currículo (subir e descer de nível) está no `ambiente_interno.py`.
+- **Avaliação:** usa a mesma ponte, mas corre o `avaliacao.py` em vez do `treinador.py`, sem alterar os modelos.
+- **Corrida conjunta:** cada carro tem um controlador `corrida_*.py`, que carrega os pesos de `ml/pesos/` através do `modelos.py` e decide a ação a cada 4 ticks.
+- **Configuração partilhada:** níveis, hiperparâmetros, limites e seeds estão em `ml/config.py`. Os valores que também existem no GDScript são verificados pelos testes.
 
 ## Estrutura do projeto
 

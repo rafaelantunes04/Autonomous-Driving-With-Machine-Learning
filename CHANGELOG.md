@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [Por publicar]
+
+### Adicionado
+- `CITATION.cff`, para o GitHub mostrar a opção "Cite this repository".
+- Secção "Arquitetura" no README, com um diagrama de como o Godot, o py4godot e o Python se ligam.
+
 ## [2.0.1] — 2026-12-13 (branch `master`)
 
 Versão A, com as melhorias comuns às duas versões. Os modelos e os resultados são os da versão 2.0.0.
