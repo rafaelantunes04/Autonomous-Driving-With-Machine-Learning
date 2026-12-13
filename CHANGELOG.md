@@ -16,6 +16,9 @@ Versão A, com as melhorias comuns às duas versões. Os modelos e os resultados
 ### Corrigido
 - `logs/` e `resultados/` voltam a ficar fora do Git, e a regra já não apanha `docs/resultados/`.
 
+### Removido
+- O carro "PPO (Fine-Tuned)" da corrida conjunta e o controlador `corrida_ppo_ft.py`: o PPO nunca completa o currículo, por isso não há modelo de ajuste fino e o carro ficava parado na partida.
+
 ## [2.1.0] — 2026-12-12 (versão B, branch `melhorias-treino`)
 
 Versão alternativa, não integrada no `master`: 11 observações (sem a velocidade de rotação) e um currículo com ganchos mais suaves. O histórico completo está no CHANGELOG desse branch, e a comparação com a versão A está no README.
