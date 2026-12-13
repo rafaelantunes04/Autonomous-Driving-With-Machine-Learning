@@ -11,12 +11,15 @@ Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda
 
 **Autores:** Rafael Antunes · Bruno Vicente · Lucas Galveias · Gabriel Souza
 
+> Este branch tem a **versão A (2.0)**, a versão principal do projeto. Existe também uma **versão B (2.1)**, com 11 observações e ganchos mais suaves, no branch [`melhorias-treino`](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/tree/melhorias-treino). As duas são comparadas na secção [Versões](#versões).
+
 ---
 
 ## Índice
 
 - [Funcionalidades](#funcionalidades)
 - [Resultados](#resultados)
+- [Versões](#versões)
 - [Requisitos](#requisitos)
 - [Instalação](#instalação)
 - [Utilização](#utilização)
@@ -42,7 +45,7 @@ Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda
 
 ## Resultados
 
-Avaliação determinística dos modelos finais, todos treinados com as mesmas regras (até 300 000 passos de currículo, mais 50 000 de ajuste fino no SAC).
+Avaliação determinística dos modelos da versão A, todos treinados com as mesmas regras (até 300 000 passos de currículo, mais 50 000 de ajuste fino no SAC).
 
 **Taxa de voltas concluídas**
 
@@ -66,7 +69,31 @@ Avaliação determinística dos modelos finais, todos treinados com as mesmas re
 - **Os dois PPO ficam pelo nível 2.** Falham nos ganchos e nas curvas em S, e no Mónaco não completam nenhuma volta.
 - **O ajuste fino** não altera a taxa de conclusão do SAC de forma significativa, mas torna as voltas nos circuitos reais 11 a 14 % mais rápidas.
 
-Cada configuração corresponde a **um único treino**, por isso diferenças de poucos pontos percentuais não são conclusivas. O protocolo completo está em [`docs/avaliacao.md`](docs/avaliacao.md).
+Cada configuração corresponde a **um único treino**, por isso diferenças de poucos pontos percentuais não são conclusivas. O protocolo completo está em [`docs/avaliacao.md`](docs/avaliacao.md), e os ficheiros com os resultados (episódios, resumos e configurações) estão em [`docs/resultados/`](docs/resultados).
+
+## Versões
+
+O projeto tem duas versões do treino, avaliadas com o mesmo protocolo:
+
+| | Versão A (2.0) — este branch | Versão B (2.1) |
+|---|---|---|
+| Código e modelos | branch `master`, etiqueta [`v2.0.0`](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/tree/v2.0.0) | branch [`melhorias-treino`](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/tree/melhorias-treino), etiqueta [`v2.1.0`](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/tree/v2.1.0) |
+| Observações | 12: velocidades longitudinal, lateral e de rotação, ângulo das rodas, acelerador e 7 sensores | 11: sem a velocidade de rotação; velocidade lateral normalizada por 10 % da velocidade máxima |
+| Currículo | Ganchos fechados a partir do nível 2 | Ganchos mais suaves: um só gancho aberto no nível 2 |
+| Curva mais fechada (mediana, níveis 1 a 4) | 106°, 130°, 140°, 144° | 106°, 121°, 130°, 142° |
+
+**Porquê duas versões.** Na versão A, os agentes PPO ficavam presos entre os níveis 1 e 2, onde aparecem os primeiros ganchos. A versão B tentou resolver isto com um currículo mais gradual e com observações mais simples.
+
+**Comparação.** Os circuitos reais e o nível 1 são iguais nas duas versões, por isso é aí que a comparação é direta:
+
+| Modelo | Circuitos reais (A / B) | Nível 1, teste (A / B) |
+|---|---|---|
+| SAC-MLP (ajuste fino) | 100 % / 100 % (A 18–22 % mais rápida) | 100 % / 100 % |
+| SAC-MLP | 100 % / 83,3 % | 100 % / 100 % |
+| PPO-MLP | 23,3 % / 16,7 % | 73,3 % / 40,0 % |
+| PPO-LSTM | 53,3 % / 0 % | 90,0 % / 20,0 % |
+
+A versão A tem resultados iguais ou melhores com todos os modelos, e por isso é a versão principal. Na versão B, o currículo mais gradual ajudou durante o treino: a PPO-LSTM chegou ao nível 3, o que nenhum PPO da versão A conseguiu. Mas terminou o treino de volta ao nível 1. As observações e os níveis mudaram ao mesmo tempo, por isso as diferenças não podem ser atribuídas a uma só destas alterações.
 
 ## Requisitos
 
@@ -130,7 +157,7 @@ Abre `project.godot` no Godot 4.7.2, abre a cena pretendida e corre-a com **F6**
 | Cena | Função |
 |---|---|
 | `cenas/track.tscn` | Corrida principal, com condução manual e pelos modelos (cena do F5) |
-| `cenas/comparacao.tscn` | Corrida conjunta dos agentes, por omissão no Mónaco |
+| `cenas/comparacao.tscn` | Corrida conjunta dos agentes. O circuito escolhe-se no nó `Pista` (**Circuito**: Mónaco, Estoril ou Silverstone; **Circuito inverso** para o outro sentido) |
 | `cenas/treino_ppo.tscn` | Treino do PPO-MLP |
 | `cenas/treino_sac.tscn` | Treino do SAC-MLP |
 | `cenas/treino_ppo_lstm.tscn` | Treino do PPO-LSTM |
@@ -211,7 +238,7 @@ Cada execução cria `resultados/<conjunto>/<data-hora>/` com:
 │   ├── modelos.py    Gravação, carregamento e inferência
 │   └── config.py     Configuração partilhada: níveis, hiperparâmetros, limites e seeds
 ├── configuracoes/    Seeds reservadas para validação e teste
-├── docs/             Protocolo de avaliação e proposta do projeto
+├── docs/             Protocolo de avaliação, resultados das duas versões e proposta do projeto
 ├── logs/             Registos de treino (fora do Git)
 └── resultados/       Resultados das avaliações (fora do Git)
 ```
@@ -235,6 +262,7 @@ Os testes verificam o treino, a retoma, os registos, a avaliação e a coerênci
 
 ## Dados de terceiros
 
+- **Silverstone**: linha central do [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database) (Technical University of Munich, licença LGPL-3.0, derivada de dados do OpenStreetMap), convertida para a escala do simulador.
 - **Bibliotecas**: [Godot Engine](https://godotengine.org), [py4godot](https://github.com/niklas2902/py4godot), [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3), [SB3-Contrib](https://github.com/Stable-Baselines-Team/stable-baselines3-contrib), [Gymnasium](https://gymnasium.farama.org) e [PyTorch](https://pytorch.org).
 
 ## Licença

@@ -1,0 +1,111 @@
+{
+  "fontes_sha256": {
+    "ml/avaliacao.py": "49976e84478fa1ebcda77387f4018d545a872328f030195765dfb87a606027d2",
+    "ml/modelos.py": "8bc2abff55bbf7525501f04f71c1568613d2d10a5e11c1b2a30b2d479da9e589",
+    "ml/config.py": "70ded4585dc4a2bd2e2c96d52b3a7eb5f939da492813c76e9553fffadeb251fe",
+    "ml/treino/treinador.py": "e260b2ba26d3c5d75f14dbaf9fa9228565a7b37757420674dbd5e54183837e9a",
+    "ml/ambiente/ambiente_interno.py": "0a4ab893d4e7ce32b8f1ed3159ff89a42b5f9ba78e3d2ef4de4eccbb325c37e6",
+    "ml/ambiente/carro_api.py": "4a881b01654643e98e2065c0a6d00f13420f0a2fe6ac6d709d07fe0fddef8298",
+    "ml/controladores/ponte_treino.py": "6ec44544010f0af5ea8c02bda16fd460cfd0a21a9050764d5392d2233e4fbd13",
+    "scripts/rl/treino_rl.gd": "68d3fc30b13604bedd7514bfd4a98dc692cdc61d90ccc8d15b999a9e8cb88105",
+    "scripts/rl/observacao_rl.gd": "bdb1060d36ff141498c998e2e3ffe8da92b9fd131491dff72f735d23e167d2cf",
+    "scripts/carro/carro.gd": "7605b0769d1f2ceb5690fc7cbd20f9933947881e7d27af78fde650e9d08f548f",
+    "scripts/pista/pista.gd": "8a3b98c8c72bcb92e8efe276079ef53de36ea94b437ef935367a10b18c2e8209",
+    "scripts/pista/geometria_pista.gd": "6a2f2aad7d2c50c559ef5a37c7065c86f49c501b826f18c54804ff24d33677ac",
+    "scripts/pista/gerador_pista.gd": "8f60195042c6686ac7125e9b3cba99c06e538472448e8892a438361d7f5854fe",
+    "configuracoes/pistas.json": "36c615d4518333cd044734cdc51c98ef282c45e0fdfbb559db1a53cfed80219a",
+    "cenas/pista_monaco.tscn": "42f6f7fb9170cb3a1c3261961301becd20670ab21ced58b3474f05f8a1d6b1e4",
+    "cenas/pista_estoril.tscn": "ff7fff9dbbcfd459e70bb2d5ebf0fd62410892836c9397d38e7d125c5f34d4ec",
+    "cenas/pista_silverstone.tscn": "3e6430c7a55131a21d00cdb91d75792126f61b81f1f8bfad50d2ad1c3b1d8cc8"
+  },
+  "conjunto": "teste",
+  "niveis": {
+    "1": {
+      "num_pontos": 12,
+      "raio_min": 300.0,
+      "raio_max": 600.0,
+      "num_ganchos": 0,
+      "fator_gancho": 0.35
+    },
+    "2": {
+      "num_pontos": 14,
+      "raio_min": 257.0,
+      "raio_max": 514.0,
+      "num_ganchos": 1,
+      "fator_gancho": 0.6
+    },
+    "3": {
+      "num_pontos": 14,
+      "raio_min": 257.0,
+      "raio_max": 514.0,
+      "num_ganchos": 2,
+      "fator_gancho": 0.45
+    },
+    "4": {
+      "num_pontos": 16,
+      "raio_min": 225.0,
+      "raio_max": 450.0,
+      "num_ganchos": 2,
+      "fator_gancho": 0.35
+    }
+  },
+  "seeds": [
+    1600000001,
+    1600000002,
+    1600000003,
+    1600000004,
+    1600000005,
+    1600000006,
+    1600000007,
+    1600000008,
+    1600000009,
+    1600000010,
+    1600000011,
+    1600000012,
+    1600000013,
+    1600000014,
+    1600000015,
+    1600000016,
+    1600000017,
+    1600000018,
+    1600000019,
+    1600000020,
+    1600000021,
+    1600000022,
+    1600000023,
+    1600000024,
+    1600000025,
+    1600000026,
+    1600000027,
+    1600000028,
+    1600000029,
+    1600000030
+  ],
+  "pistas_reais": null,
+  "sentidos": null,
+  "partidas": null,
+  "tentativas_por_modelo": 120,
+  "contexto_godot": {
+    "velocidade_simulacao": 20.0,
+    "pista": {
+      "largura": 120.0,
+      "num_pontos": 12.0,
+      "raio_min": 300.0,
+      "raio_max": 600.0,
+      "num_ganchos": 0.0,
+      "fator_gancho": 0.35
+    }
+  },
+  "estado": "concluido",
+  "regra": "uma volta, ou primeira colisao, ou 100 passos sem progresso (parado), ou o limite de seguranca (4800 passos, maior nas pistas compridas)",
+  "modelos_sha256": {
+    "ppo_mlp": "fad358f8688b35f642169a87e693a2bf61bc70d60c26657f11b5b6111989896b",
+    "sac_mlp": "452ed56f3737c94ddb8e7fb1854c1893ea6ecc77cdd59a37ea56ce00ab37a384",
+    "sac_mlp_fine_tuned": "f7145cf95ff87e01d8fdc532947b5a36bbb5880f499f4647fac5ea4a4529b490",
+    "ppo_lstm": "d7adf24254545297da9bb7b92537ef403b9fa46b60f4c65f2310f432d824cacf"
+  },
+  "modelos_ignorados": {
+    "ppo_mlp_fine_tuned": "C:\\Users\\ldgv7\\Desktop\\Autonomous-Driving-With-Machine-Learning\\resultados\\teste\\20261212-011119\\modelos\\ppo_mlp_fine_tuned.zip espera 7 observações, mas o carro agora dá 12: é de uma versão antiga das observações e tem de ser treinado de novo."
+  },
+  "episodios_registados": 480
+}

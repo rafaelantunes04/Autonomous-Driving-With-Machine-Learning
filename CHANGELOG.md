@@ -1,6 +1,26 @@
 # Histórico de versões
 
-## [2.0.0] — 2026-12-12 (branch `melhorias-treino`)
+## [2.0.1] — 2026-12-13 (branch `master`)
+
+Versão A, com as melhorias comuns às duas versões. Os modelos e os resultados são os da versão 2.0.0.
+
+### Adicionado
+- Opção **Circuito** no nó `Pista`: a corrida conjunta pode correr no Mónaco, no Estoril ou em Silverstone, em qualquer sentido.
+- Resultados das avaliações das versões A e B em `docs/resultados/`.
+- Secção "Versões" no README, com a comparação entre a versão A e a B.
+
+### Alterado
+- Os ficheiros `.uid` do Godot passam a ser versionados, e as cenas usam os mesmos identificadores em todos os computadores.
+- A avaliação passa a registar também o SHA-256 da cena do carro (`cenas/carro.tscn`).
+
+### Corrigido
+- `logs/` e `resultados/` voltam a ficar fora do Git, e a regra já não apanha `docs/resultados/`.
+
+## [2.1.0] — 2026-12-12 (versão B, branch `melhorias-treino`)
+
+Versão alternativa, não integrada no `master`: 11 observações (sem a velocidade de rotação) e um currículo com ganchos mais suaves. O histórico completo está no CHANGELOG desse branch, e a comparação com a versão A está no README.
+
+## [2.0.0] — 2026-12-12 (versão A)
 
 Revisão do treino e da avaliação a partir dos resultados da versão 1.0.0.
 

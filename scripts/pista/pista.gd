@@ -29,6 +29,13 @@ const GRUPO_PATH := &"pista_path"
 		path = valor
 		_pedir_reconstrucao()
 
+## Circuito real para corridas e demonstrações (ex.: comparacao.tscn). «Cena» usa o Path2D da
+## cena, se houver, ou uma pista gerada. O treino e a avaliação escolhem a pista sozinhos e
+## ignoram esta opção.
+@export_enum("Cena", "Mónaco", "Estoril", "Silverstone") var circuito: int = 0
+## Percorre o circuito escolhido no sentido inverso.
+@export var circuito_inverso: bool = false
+
 @export_group("Forma")
 @export var largura: float = 120.0:
 	set(valor):
@@ -99,7 +106,10 @@ var _reconstrucao_pendente: bool = false
 
 
 func _ready() -> void:
-	reconstruir()
+	if circuito > 0 and not Engine.is_editor_hint():
+		usar_pista_real(TreinoRL.PISTAS_REAIS[circuito - 1], -1 if circuito_inverso else 1, 0.0)
+	else:
+		reconstruir()
 
 
 ## True se a pista vem de um Path2D desenhado, false se é aleatória.
