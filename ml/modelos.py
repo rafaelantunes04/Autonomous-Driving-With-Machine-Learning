@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ml.config import MODELOS, NUM_ACOES, PPO_LSTM, PPO_MLP, SAC_MLP
+from ml.config import MODELOS, NUM_ACOES, NUM_OBSERVACOES, PPO_LSTM, PPO_MLP, SAC_MLP
 
 # nome -> (módulo, classe, política, ficheiros que cada gravação produz)
 REGISTO = {
@@ -69,6 +69,10 @@ class Politica:
 	def __init__(self, nome, caminho):
 		self.nome = nome
 		self.modelo = carregar_modelo(nome, caminho)
+		forma = self.modelo.observation_space.shape
+		if forma != (NUM_OBSERVACOES,):
+			raise ValueError("%s espera %d observações, mas o carro agora dá %d: é de uma versão antiga "
+				"das observações e tem de ser treinado de novo." % (caminho, forma[0], NUM_OBSERVACOES))
 		self.reiniciar()
 
 	def reiniciar(self):

@@ -1,0 +1,238 @@
+{
+  "ppo_lstm": {
+    "global": {
+      "episodios": 40,
+      "taxa_conclusao": 0.3,
+      "taxa_colisao": 0.7,
+      "taxa_parado": 0.0,
+      "progresso_medio": 0.5454703585272267,
+      "recompensa_media": 71.88018522672502,
+      "recompensa_desvio_pistas": 52.64828996086514,
+      "tempo_medio_concluidos_s": 10.672222222222222,
+      "tempo_mediano_concluidos_s": 10.566666666666666
+    },
+    "por_nivel": {
+      "nivel_1": {
+        "episodios": 10,
+        "taxa_conclusao": 1.0,
+        "taxa_colisao": 0.0,
+        "taxa_parado": 0.0,
+        "progresso_medio": 1.0,
+        "recompensa_media": 142.79261208637632,
+        "recompensa_desvio_pistas": 4.609433089407572,
+        "tempo_medio_concluidos_s": 10.506666666666668,
+        "tempo_mediano_concluidos_s": 10.5
+      },
+      "nivel_2": {
+        "episodios": 10,
+        "taxa_conclusao": 0.2,
+        "taxa_colisao": 0.8,
+        "taxa_parado": 0.0,
+        "progresso_medio": 0.5591420801757699,
+        "recompensa_media": 73.06529411897003,
+        "recompensa_desvio_pistas": 47.884216452468706,
+        "tempo_medio_concluidos_s": 11.5,
+        "tempo_mediano_concluidos_s": 11.5
+      },
+      "nivel_3": {
+        "episodios": 10,
+        "taxa_conclusao": 0.0,
+        "taxa_colisao": 1.0,
+        "taxa_parado": 0.0,
+        "progresso_medio": 0.3393509196479693,
+        "recompensa_media": 36.938418025300585,
+        "recompensa_desvio_pistas": 22.88024426056091,
+        "tempo_medio_concluidos_s": null,
+        "tempo_mediano_concluidos_s": null
+      },
+      "nivel_4": {
+        "episodios": 10,
+        "taxa_conclusao": 0.0,
+        "taxa_colisao": 1.0,
+        "taxa_parado": 0.0,
+        "progresso_medio": 0.28338843428516763,
+        "recompensa_media": 34.72441667625315,
+        "recompensa_desvio_pistas": 26.349044452426924,
+        "tempo_medio_concluidos_s": null,
+        "tempo_mediano_concluidos_s": null
+      }
+    }
+  },
+  "ppo_mlp": {
+    "global": {
+      "episodios": 40,
+      "taxa_conclusao": 0.25,
+      "taxa_colisao": 0.5,
+      "taxa_parado": 0.25,
+      "progresso_medio": 0.5067333559483413,
+      "recompensa_media": 62.82159808388345,
+      "recompensa_desvio_pistas": 54.332186493037476,
+      "tempo_medio_concluidos_s": 10.913333333333334,
+      "tempo_mediano_concluidos_s": 10.733333333333334
+    },
+    "por_nivel": {
+      "nivel_1": {
+        "episodios": 10,
+        "taxa_conclusao": 1.0,
+        "taxa_colisao": 0.0,
+        "taxa_parado": 0.0,
+        "progresso_medio": 1.0,
+        "recompensa_media": 142.85220660423187,
+        "recompensa_desvio_pistas": 4.52920871524327,
+        "tempo_medio_concluidos_s": 10.913333333333334,
+        "tempo_mediano_concluidos_s": 10.733333333333334
+      },
+      "nivel_2": {
+        "episodios": 10,
+        "taxa_conclusao": 0.0,
+        "taxa_colisao": 0.6,
+        "taxa_parado": 0.4,
+        "progresso_medio": 0.43398103899638873,
+        "recompensa_media": 47.14165696246554,
+        "recompensa_desvio_pistas": 35.44665128145335,
+        "tempo_medio_concluidos_s": null,
+        "tempo_mediano_concluidos_s": null
+      },
+      "nivel_3": {
+        "episodios": 10,
+        "taxa_conclusao": 0.0,
+        "taxa_colisao": 0.8,
+        "taxa_parado": 0.2,
+        "progresso_medio": 0.3628508014904742,
+        "recompensa_media": 37.51906488949928,
+        "recompensa_desvio_pistas": 29.504396195198407,
+        "tempo_medio_concluidos_s": null,
+        "tempo_mediano_concluidos_s": null
+      },
+      "nivel_4": {
+        "episodios": 10,
+        "taxa_conclusao": 0.0,
+        "taxa_colisao": 0.6,
+        "taxa_parado": 0.4,
+        "progresso_medio": 0.2301015833065023,
+        "recompensa_media": 23.773463879337115,
+        "recompensa_desvio_pistas": 29.140923701886148,
+        "tempo_medio_concluidos_s": null,
+        "tempo_mediano_concluidos_s": null
+      }
+    }
+  },
+  "sac_mlp": {
+    "global": {
+      "episodios": 40,
+      "taxa_conclusao": 0.925,
+      "taxa_colisao": 0.0,
+      "taxa_parado": 0.075,
+      "progresso_medio": 0.9491872377581297,
+      "recompensa_media": 140.57586701214584,
+      "recompensa_desvio_pistas": 34.336203525899634,
+      "tempo_medio_concluidos_s": 16.85045045045045,
+      "tempo_mediano_concluidos_s": 15.066666666666666
+    },
+    "por_nivel": {
+      "nivel_1": {
+        "episodios": 10,
+        "taxa_conclusao": 1.0,
+        "taxa_colisao": 0.0,
+        "taxa_parado": 0.0,
+        "progresso_medio": 1.0,
+        "recompensa_media": 142.74314123963194,
+        "recompensa_desvio_pistas": 4.481282909335613,
+        "tempo_medio_concluidos_s": 13.280000000000001,
+        "tempo_mediano_concluidos_s": 13.566666666666666
+      },
+      "nivel_2": {
+        "episodios": 10,
+        "taxa_conclusao": 1.0,
+        "taxa_colisao": 0.0,
+        "taxa_parado": 0.0,
+        "progresso_medio": 1.0,
+        "recompensa_media": 150.0681081900291,
+        "recompensa_desvio_pistas": 4.481976887415016,
+        "tempo_medio_concluidos_s": 15.326666666666666,
+        "tempo_mediano_concluidos_s": 14.933333333333334
+      },
+      "nivel_3": {
+        "episodios": 10,
+        "taxa_conclusao": 1.0,
+        "taxa_colisao": 0.0,
+        "taxa_parado": 0.0,
+        "progresso_medio": 1.0,
+        "recompensa_media": 148.66137475604717,
+        "recompensa_desvio_pistas": 12.204289623551322,
+        "tempo_medio_concluidos_s": 16.833333333333332,
+        "tempo_mediano_concluidos_s": 16.0
+      },
+      "nivel_4": {
+        "episodios": 10,
+        "taxa_conclusao": 0.7,
+        "taxa_colisao": 0.0,
+        "taxa_parado": 0.3,
+        "progresso_medio": 0.7967489510325191,
+        "recompensa_media": 120.83084386287513,
+        "recompensa_desvio_pistas": 65.64007650766703,
+        "tempo_medio_concluidos_s": 24.152380952380952,
+        "tempo_mediano_concluidos_s": 28.466666666666665
+      }
+    }
+  },
+  "sac_mlp_fine_tuned": {
+    "global": {
+      "episodios": 40,
+      "taxa_conclusao": 0.9,
+      "taxa_colisao": 0.05,
+      "taxa_parado": 0.05,
+      "progresso_medio": 0.9464705514160155,
+      "recompensa_media": 140.02751131883215,
+      "recompensa_desvio_pistas": 34.50415628212085,
+      "tempo_medio_concluidos_s": 16.522222222222222,
+      "tempo_mediano_concluidos_s": 14.633333333333333
+    },
+    "por_nivel": {
+      "nivel_1": {
+        "episodios": 10,
+        "taxa_conclusao": 1.0,
+        "taxa_colisao": 0.0,
+        "taxa_parado": 0.0,
+        "progresso_medio": 1.0,
+        "recompensa_media": 142.67764224479546,
+        "recompensa_desvio_pistas": 4.524274065317877,
+        "tempo_medio_concluidos_s": 12.586666666666666,
+        "tempo_mediano_concluidos_s": 12.933333333333334
+      },
+      "nivel_2": {
+        "episodios": 10,
+        "taxa_conclusao": 0.9,
+        "taxa_colisao": 0.0,
+        "taxa_parado": 0.1,
+        "progresso_medio": 0.9003784444831684,
+        "recompensa_media": 133.25913957427568,
+        "recompensa_desvio_pistas": 52.09710669464843,
+        "tempo_medio_concluidos_s": 14.481481481481481,
+        "tempo_mediano_concluidos_s": 14.4
+      },
+      "nivel_3": {
+        "episodios": 10,
+        "taxa_conclusao": 0.8,
+        "taxa_colisao": 0.1,
+        "taxa_parado": 0.1,
+        "progresso_medio": 0.9404015847972844,
+        "recompensa_media": 135.1888256175626,
+        "recompensa_desvio_pistas": 31.850569045293202,
+        "tempo_medio_concluidos_s": 15.933333333333334,
+        "tempo_mediano_concluidos_s": 14.933333333333334
+      },
+      "nivel_4": {
+        "episodios": 10,
+        "taxa_conclusao": 0.9,
+        "taxa_colisao": 0.1,
+        "taxa_parado": 0.0,
+        "progresso_medio": 0.9451021763836095,
+        "recompensa_media": 148.9844378386949,
+        "recompensa_desvio_pistas": 35.15817217537872,
+        "tempo_medio_concluidos_s": 23.45925925925926,
+        "tempo_mediano_concluidos_s": 25.066666666666666
+      }
+    }
+  }
+}

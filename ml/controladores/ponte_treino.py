@@ -38,7 +38,7 @@ class ponte_treino(Node):
 		pista = corrida.get_node("Pista")
 		contexto = {
 			"velocidade_simulacao": float(corrida.get("velocidade_treino")),
-			"pista": {k: float(pista.get(k)) for k in ("largura", "num_pontos", "raio_min", "raio_max")},
+			"pista": {k: float(pista.get(k)) for k in ("largura", "num_pontos", "raio_min", "raio_max", "num_ganchos", "fator_gancho")},
 		}
 		config = None
 		if not avaliacao:
@@ -52,17 +52,21 @@ class ponte_treino(Node):
 				"dispositivo": str(corrida.get("treino_dispositivo")),
 			}
 		self.pista = pista
-		self.pista_cena = {k: (int(v) if k == "num_pontos" else v) for k, v in contexto["pista"].items()}
+		self.pista_cena = {k: (int(v) if k in ("num_pontos", "num_ganchos") else v) for k, v in contexto["pista"].items()}
 		env = AmbienteInterno(self.q_cmd, self.q_res, self.parar, avaliacao=avaliacao)
 
 		def correr():
 			try:
 				if avaliacao:
 					from ml.avaliacao import avaliar, carregar_seeds
-					seeds = carregar_seeds(pasta_do_projeto(), conjunto)
-					if limite_pistas > 0:
-						seeds = seeds[:limite_pistas]
-					avaliar(env, pasta_do_projeto(), conjunto, contexto, seeds=seeds)
+					if conjunto == "reais":
+						# limite_pistas > 0 corta o nº de tentativas (para testar a integração)
+						avaliar(env, pasta_do_projeto(), conjunto, contexto, limite=limite_pistas)
+					else:
+						seeds = carregar_seeds(pasta_do_projeto(), conjunto)
+						if limite_pistas > 0:
+							seeds = seeds[:limite_pistas]
+						avaliar(env, pasta_do_projeto(), conjunto, contexto, seeds=seeds)
 				else:
 					from ml.treino.treinador import treinar
 					treinar(env, config, pasta_do_projeto())

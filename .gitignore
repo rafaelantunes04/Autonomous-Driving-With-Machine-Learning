@@ -6,10 +6,11 @@ addons/
 .venv/
 .validation/
 experiencias/
-resultados/
 ml/pesos/*.anterior.*
 ml/pesos/*.replay.pkl
 ml/pesos/*.parcial.*
+
+# Dados locais de cada computador (registos de treino e resultados das avaliações)
 logs/*
 !logs/.gdignore
-*.uid
+/resultados/

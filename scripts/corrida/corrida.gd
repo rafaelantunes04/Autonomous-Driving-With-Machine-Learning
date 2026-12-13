@@ -22,7 +22,9 @@ class_name Corrida
 @export var modo_avaliacao: bool = false
 ## Zero usa todas as pistas; um valor positivo permite um teste rápido.
 @export var avaliacao_limite_pistas: int = 0
-@export_enum("validacao", "teste") var conjunto_avaliacao: String = "validacao"
+## validacao/teste: pistas geradas pelas seeds reservadas, nos 4 níveis.
+## reais: Mónaco, Estoril e Silverstone, nos dois sentidos e com 5 partidas (teste final).
+@export_enum("validacao", "teste", "reais") var conjunto_avaliacao: String = "validacao"
 
 
 @export_group("Treino")

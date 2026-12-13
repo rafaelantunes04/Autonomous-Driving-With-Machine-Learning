@@ -13,6 +13,13 @@ class_name GeradorPista
 ## Os raios (raio_min / raio_max) são os valores para PONTOS_REFERENCIA pontos e
 ## escalam com o número de pontos, para o espaçamento entre pontos ser ~constante.
 ## A largura da pista NÃO escala (o carro tem tamanho fixo).
+##
+## Ganchos: com num_ganchos > 0, alguns pontos de controlo são puxados para dentro
+## (fator_gancho x raio). A forma deixa de ser só «à volta do centro» e a pista passa
+## a ter curvas que voltam para trás (até ~180°), como no Mónaco. Essas pistas só são
+## rejeitadas por troços colados: as curvas demasiado apertadas ficam para
+## GeometriaPista.relaxar_curvatura (aplicado pela Pista), que as alarga até o carro
+## conseguir passar. Com num_ganchos = 0 nada muda: mesmas pistas para as mesmas seeds.
 
 const PONTOS_REFERENCIA := 12
 const FRACAO_RUIDO_ANGULO := 0.2      # do passo angular entre pontos
@@ -24,14 +31,19 @@ var largura: float
 var num_pontos: int
 var raio_min: float   # para PONTOS_REFERENCIA pontos
 var raio_max: float
+var num_ganchos: int     # pontos de controlo puxados para dentro (0 = pista normal)
+var fator_gancho: float  # raio desses pontos, como fração do raio original (menor = gancho mais fechado)
 
 
 func _init(p_largura: float = 120.0, p_num_pontos: int = 12,
-		p_raio_min: float = 300.0, p_raio_max: float = 600.0) -> void:
+		p_raio_min: float = 300.0, p_raio_max: float = 600.0,
+		p_num_ganchos: int = 0, p_fator_gancho: float = 0.35) -> void:
 	largura = p_largura
 	num_pontos = maxi(p_num_pontos, 4)
 	raio_min = p_raio_min
 	raio_max = p_raio_max
+	num_ganchos = maxi(p_num_ganchos, 0)
+	fator_gancho = clampf(p_fator_gancho, 0.05, 1.0)
 
 
 ## Fator de escala: 1.0 com PONTOS_REFERENCIA pontos, 2.0 com o dobro, etc.
@@ -47,10 +59,36 @@ func gerar_curva(seed_: int) -> Curve2D:
 	for tentativa in 300:
 		rng.seed = seed_ * 1000 + tentativa
 		curva = _curva_aleatoria(rng)
-		if GeometriaPista.problemas(GeometriaPista.amostrar(curva), largura).is_empty():
+		if _valida(GeometriaPista.amostrar(curva)):
 			return curva
 	push_warning("Seed %d: nenhuma variante válida, a pista pode ter curvas apertadas" % seed_)
 	return curva
+
+
+## Sem ganchos: a regra de sempre, sobre a linha gerada. Com ganchos: a mesma regra,
+## mas sobre a linha já relaxada (a que a Pista vai usar), porque a ponta do gancho
+## é sempre demasiado apertada antes do relaxamento e só depois se sabe se fica válida.
+func _valida(linha: PackedVector2Array) -> bool:
+	if num_ganchos > 0:
+		linha = GeometriaPista.relaxar_curvatura(linha, largura)
+	return GeometriaPista.problemas(linha, largura).is_empty()
+
+
+## Puxa num_ganchos pontos de controlo para dentro. Só índices pares e nunca o 0 (é
+## onde fica a partida), por isso dois ganchos nunca são vizinhos. Sem ganchos não
+## usa o rng, para as pistas sem ganchos serem iguais às de antes.
+func _aplicar_ganchos(rng: RandomNumberGenerator, raios: Array[float]) -> void:
+	if num_ganchos <= 0:
+		return
+	var candidatos: Array[int] = []
+	for i in range(2, num_pontos, 2):
+		candidatos.append(i)
+	for k in mini(num_ganchos, candidatos.size()):
+		var j := rng.randi_range(k, candidatos.size() - 1)   # baralha só o necessário
+		var tmp := candidatos[k]
+		candidatos[k] = candidatos[j]
+		candidatos[j] = tmp
+		raios[candidatos[k]] *= fator_gancho
 
 
 ## Raios dos pontos de controlo: forma base suave (soma de harmónicas com fase e
@@ -98,6 +136,7 @@ func _curva_aleatoria(rng: RandomNumberGenerator) -> Curve2D:
 	for i in num_pontos:
 		angulos.append(passo_angulo * i + rng.randf_range(-ruido, ruido))
 	var raios := _raios_aleatorios(rng, angulos)
+	_aplicar_ganchos(rng, raios)
 
 	var pts: Array[Vector2] = []
 	for i in num_pontos:

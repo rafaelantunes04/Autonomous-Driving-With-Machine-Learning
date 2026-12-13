@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://oyshle6js32d"]
 
-[ext_resource type="Script" uid="uid://dwrainlkt2803" path="res://scripts/carro/carro.gd" id="1_dvi8e"]
+[ext_resource type="Script" uid="uid://cjq75aw0k08h5" path="res://scripts/carro/carro.gd" id="1_dvi8e"]
 
 [sub_resource type="QuadMesh" id="QuadMesh_0vdwr"]
 size = Vector2(40, 20)
@@ -31,3 +31,9 @@ target_position = Vector2(100, 150)
 
 [node name="Left_Sensor_2" type="RayCast2D" parent="." unique_id=1449231431]
 target_position = Vector2(100, -150)
+
+[node name="Right_Sensor_3" type="RayCast2D" parent="." unique_id=1873402291]
+target_position = Vector2(0, 200)
+
+[node name="Left_Sensor_3" type="RayCast2D" parent="." unique_id=1204577360]
+target_position = Vector2(0, -200)

@@ -7,8 +7,15 @@ class_name ObservacaoRL
 ## Só o que o carro mede por si:
 ## 0 velocidade longitudinal, 1 ângulo das rodas,
 ## 2-6 raycasts (1.0 = livre, 0.0 = parede encostada), da esquerda para a direita:
-## esquerda_2, esquerda, frente, direita, direita_2.
-const TAMANHO: int = 7
+## esquerda_2, esquerda, frente, direita, direita_2,
+## 7 velocidade lateral (derrapagem; positivo = para a direita),
+## 8 velocidade de rotação (positivo = a virar para a direita),
+## 9 acelerador efetivo (suavizado; o carro demora ~0,8 s a passar de acelerar a travar),
+## 10-11 raycasts a 90° (esquerda_3, direita_3): mostram a saída de um gancho.
+const TAMANHO: int = 12
+
+const ESCALA_LATERAL: float = 0.5   ## velocidade lateral normalizada por metade da velocidade máxima
+const ROTACAO_MAX: float = 3.0      ## rad/s; a 30° de rodas e baixa velocidade o carro roda ~2 rad/s
 
 var comprimento: float = 0.0   ## comprimento da linha central, em px
 
@@ -86,4 +93,8 @@ func calcular(carro: Carro) -> PackedFloat32Array:
 		clampf(carro.direcao_rodas / deg_to_rad(30.0), -1.0, 1.0),
 		carro.estado_sensor_left_2, carro.estado_sensor_left, carro.estado_sensor_front,
 		carro.estado_sensor_right, carro.estado_sensor_right_2,
+		clampf(carro.velocity.dot(carro.transform.y) / (vmax * ESCALA_LATERAL), -1.0, 1.0),
+		clampf(carro.velocidade_rotacao / ROTACAO_MAX, -1.0, 1.0),
+		clampf(carro.acelerador_efetivo, -1.0, 1.0),
+		carro.estado_sensor_left_3, carro.estado_sensor_right_3,
 	])
