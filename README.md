@@ -13,6 +13,10 @@ Projeto Prático da unidade curricular **Redes Neuronais e Aprendizagem Profunda
 
 > Este branch tem a **versão A (2.0)**, a versão principal do projeto. Existe também uma **versão B (2.1)**, com 11 observações e ganchos mais suaves, no branch [`melhorias-treino`](https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning/tree/melhorias-treino). As duas são comparadas na secção [Versões](#versões).
 
+![Corrida conjunta dos agentes no circuito do Mónaco (versão A, acelerada 2×)](docs/imagens/corrida.gif)
+
+*Corrida conjunta no Mónaco com os modelos da versão A (vídeo acelerado 2×). Painel à esquerda: classificação em tempo real, voltas, batidas e velocidade de cada carro.*
+
 ---
 
 ## Índice
