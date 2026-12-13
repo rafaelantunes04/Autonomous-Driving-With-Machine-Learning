@@ -14,6 +14,7 @@ Simplificação e reorganização das observações dos modelos.
 
 ### Removido
 - A velocidade de rotação nas observações, por ser praticamente dedutível da velocidade e do ângulo das rodas.
+- O carro "PPO (Fine-Tuned)" da corrida conjunta e o controlador `corrida_ppo_ft.py`: o PPO nunca completa o currículo, por isso não há modelo de ajuste fino e o carro ficava parado na partida.
 
 ### Corrigido
 - O ângulo das rodas é normalizado pelo ângulo de direção definido no carro, em vez de um valor fixo de 30°.
