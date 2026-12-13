@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "Se usares este trabalho, cita-o com os dados abaixo."
+title: "Condução Autónoma com Machine Learning"
+abstract: >-
+  Simulador 2D em Godot 4.7 onde agentes de aprendizagem por reforço
+  (PPO-MLP, SAC-MLP e PPO-LSTM, com Stable-Baselines3) aprendem a conduzir
+  com um currículo de pistas geradas e são testados nos circuitos do Mónaco,
+  Estoril e Silverstone. Trabalho de grupo da unidade curricular Redes
+  Neuronais e Aprendizagem Profunda (Universidade da Beira Interior).
+type: software
+authors:
+  - given-names: Rafael
+    family-names: Antunes
+    affiliation: Universidade da Beira Interior
+  - given-names: Bruno
+    family-names: Vicente
+    affiliation: Universidade da Beira Interior
+  - given-names: Lucas
+    family-names: Galveias
+    affiliation: Universidade da Beira Interior
+  - given-names: Gabriel
+    family-names: Souza
+    affiliation: Universidade da Beira Interior
+repository-code: "https://github.com/rafaelantunes04/Autonomous-Driving-With-Machine-Learning"
+license: MIT
+version: 2.0.1
+date-released: "2026-12-13"
+keywords:
+  - reinforcement learning
+  - autonomous driving
+  - godot
+  - stable-baselines3
+  - ppo
+  - sac
+  - lstm
+  - curriculum learning
